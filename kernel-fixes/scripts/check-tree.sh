@@ -61,4 +61,4 @@ f "sdcardfs"            'sdcardfs'          fs/Kconfig                    "trans
 f "schedtune cgroup"    'SUBSYS\(schedtune' include/linux/cgroup_subsys.h "transsion.md: soft reboot"
 f "f2fs tran_gc option" 'tran_gc'           fs/f2fs                       "transsion.md: /data does not mount"
 f "torch_level file"    'DEVICE_ATTR.*torch_level' drivers/misc                      "transsion.md: camera service crashes"
-[ -e drivers/staging/android/ashmem.c ] && echo "  yes  ashmem in C" || echo "  NO   ashmem in C   -> linux-6.18.md: Android parts"
+[ -e drivers/staging/android/ashmem.c ] || [ -e drivers/staging/android/ashmem-legacy.c ] && echo "  yes  ashmem in C" || echo "  NO   ashmem in C   -> linux-6.18.md: Android parts"

@@ -4,6 +4,10 @@ What changed between the 4.19 to 6.6 vendor drivers and 6.18, and what to write
 now. The names in the first column are those that `check-tree.sh` prints. State
 of all entries: used in a kernel that runs on the phone, unless noted.
 
+Not every hit needs a change. Vendor drivers keep code for old kernels behind
+`LINUX_VERSION_CODE`, and some hits are only names. Look at the place before you
+edit. Hits for `sysctl-sentinel`, `old-time` and `bug-on` always need a look.
+
 ## Contents
 
 - Build system
