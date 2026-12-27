@@ -10,6 +10,7 @@ patterns do not.
 - Android restarts, heat
 - Storage and apps
 - Radios, USB, sensors
+- Video, camera, charging
 - Changes of the common kernel to look for
 - Build
 
@@ -58,10 +59,21 @@ is wrong for a call that waits for an event.
 |---|---|
 | WiFi, Bluetooth, GPS and FM are all dead | one common chip driver. Here its device tree node had no link to the PMIC |
 | USB does not show up at all | the driver that decides about host and device mode waits for a regulator that the charger driver does not register, or the PHY keeps the data lines during charger detection |
+| WiFi drops and comes back, others stay connected | the driver obeys a deauth for another address |
+| WiFi missing after boot, sometimes | a module that probes before the chip driver knows its memory region |
 | Fingerprint does not answer | wrong supply voltage. Check the limits against stock before anything else |
 | Torch dead, camera works | the flashlight core has a list of channels per driver name |
 | Camera service crashes when a camera closes | the HAL opens a sysfs file and does not check the result. The file has to exist |
 | Touch dead on some units only | the list of chip IDs is shorter than the one of stock, or a generic entry matches first and selects a wrong memory map |
+
+## Video, camera, charging
+
+| Symptom | Cause |
+|---|---|
+| Hardware decoder for one format is refused | the format is listed under a new name, its frame sizes with profile and level are not |
+| Night photo is black | a sysfs file with the module name of the sensor is missing, so the tuning library is not found. Check what the library does once it loads |
+| Fast charging ends after minutes | the time limit of the adapter. Stock lowers the power, it does not stop |
+| Rear camera works once | a power domain stays on because `sync_state()` never comes |
 
 ## Changes of the common kernel to look for
 

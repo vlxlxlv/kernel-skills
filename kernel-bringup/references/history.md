@@ -36,8 +36,38 @@ first conflict. Afterwards the two trees have to be identical:
 
 The commits in the middle were not built one by one. Say so.
 
+## Split a finished work tree into commits
+
+When all changes lie in one work tree, do not do it by hand:
+
+1. `git diff -U0` gives the smallest hunks. Give each hunk a commit by rules on file
+   and content, and let the script stop on a hunk without a rule.
+2. Build each file from the old text plus the hunks of all commits so far. That is
+   exact, no patch has to apply.
+3. Write the result with `hash-object`, `update-index` on a separate index and
+   `commit-tree`. HEAD, index and work tree stay untouched.
+4. The tree of the last commit has to be the tree of the work tree.
+
+Sources of others come first as an unmodified import with repository and commit in
+the message, then your changes. So everybody can see what is yours.
+
+## Device tree for LineageOS
+
+Read the rules before you clean up: the submission expectations in the wiki, the
+device support requirements and the AI policy in the charter. Often missed:
+
+- the vendor tree comes only from `extract-files.py`. Never edit it by hand
+- blobs from another ROM: own section with its fingerprint, SHA1 pinned
+- dependencies only from the LineageOS organization
+- no apps or services that work around a missing piece
+- look for an official tree of the **same SoC** first
+- the AI policy asks for an `Assisted-by` line. The submitter has to understand and
+  explain each line, and writes the answers to the reviewers
+
 ## Pushing
 
+- Before a forced push: is the remote tip still yours? Use
+  `--force-with-lease=<branch>:<old hash>` and keep the old tip in a local ref.
 - Ask before the first push: which repository, which branch name, which base.
 - The base has to be visible as the Android common kernel. Pushing the history
   of Linus step by step looks like a different tree to a reader.

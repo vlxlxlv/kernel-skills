@@ -129,6 +129,12 @@ of port with their causes. Check there before you start a long search.
 
 For the fixes themselves, with steps and patches, use the `kernel-fixes` skill.
 
+### 8. When it works: keep it current
+
+[references/updating.md](references/updating.md): merge a new LTS release, change the
+compiler, use the AutoFDO profile, add KernelSU and SUSFS, and flash without a risk
+for the data of the user.
+
 ## Before you hand out an image
 
 - The tree is clean and the version string in the image has its commit hash.
