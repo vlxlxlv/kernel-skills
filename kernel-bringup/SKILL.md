@@ -10,8 +10,30 @@ vendor image that expects the **old** kernel: its ioctls, sysfs files, cgroups,
 filesystems and device tree. Most bugs of a port are such a missing or changed
 interface, and the stock kernel is the documentation for it.
 
-Related skills: `kernel-qemu-test` (try it before a phone sees it) and
-`kernel-log-debugging` (find the cause from a tester's logs).
+Related skills: `kernel-fixes` (known problems with steps and patches),
+`kernel-qemu-test` (try it before a phone sees it) and `kernel-log-debugging`
+(find the cause from a tester's logs).
+
+## Overview
+
+```mermaid
+flowchart TD
+    A([Start]) --> B[/Input: stock images, old source, reference port/]
+    B --> C[Audit: parts, drivers, bootloader limits]
+    C --> D[Google kernel + SoC drivers + board]
+    D --> E{Does it build?}
+    E -- No --> F[Use the current API]
+    F --> E
+    E -- Yes --> G{Does it boot in QEMU?}
+    G -- No --> H[Fix the crash]
+    H --> E
+    G -- Yes --> I[/Output: image for a tester/]
+    I --> J{Home screen, and all parts work?}
+    J -- No --> K[Compare with the stock kernel, fix the first error]
+    K --> E
+    J -- Yes --> L[Clean history, defconfig last]
+    L --> M([End])
+```
 
 ## Rules that save the most time
 
@@ -104,6 +126,8 @@ needs the most vendor interfaces.
 
 Read [references/traps.md](references/traps.md). It lists symptoms of this kind
 of port with their causes. Check there before you start a long search.
+
+For the fixes themselves, with steps and patches, use the `kernel-fixes` skill.
 
 ## Before you hand out an image
 

@@ -9,6 +9,30 @@ You cannot touch the phone, and each round costs the tester an hour and some
 patience. So get the most out of each log, and send an image only for a cause
 that you can show.
 
+## Overview
+
+```mermaid
+flowchart TD
+    A([Start]) --> B[/Input: report and log of the tester/]
+    B --> C{Right build, phone, ROM, and complete?}
+    C -- No --> D[/Output: ask for the right log/]
+    D --> B
+    C -- Yes --> E[logscan.sh: crashes, loops, missing files]
+    E --> F[Find the first error]
+    F --> G{Is it in the kernel-fixes skill?}
+    G -- Yes --> H[Run the check of the recipe]
+    G -- No --> I[Follow the chain: app, HAL, device node, driver]
+    I --> J{Is the cause proven?}
+    H --> J
+    J -- No --> K[Compare with a log of the stock kernel]
+    K --> F
+    J -- Yes --> L[Fix it, test in QEMU]
+    L --> M[/Output: image, steps and form for the tester/]
+    M --> N{Fixed on the phone?}
+    N -- No --> B
+    N -- Yes --> O([End])
+```
+
 ## 1. Check the log before you read it
 
 Most wasted time comes from a log that is not what you think. Check each time:
@@ -60,6 +84,7 @@ app data, the ROM or the tester are the last explanation, not the first.
 
 ## 4. Walk back from the first error
 
+- Look the symptom up in the `kernel-fixes` skill, if you have it.
 - Find the **first** thing that went wrong, not the loudest. A crash that comes
   one line after "Could not open" is a result.
 - Follow the chain down to the kernel: app, framework, HAL, device node or

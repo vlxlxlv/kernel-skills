@@ -18,6 +18,27 @@ compiler.
 
 Say this in the report. "Passed in QEMU" never means "works on the phone".
 
+## Overview
+
+```mermaid
+flowchart TD
+    A([Start]) --> B[/Input: Image, ramdisk, test.sh/]
+    B --> C[mkramdisk.sh adds the test and kt]
+    C --> D[qrun.sh starts QEMU and saves the RAM]
+    D --> E{Did init start?}
+    E -- No --> F[Read the end of klog.txt: add -M, -w or initcall_blacklist]
+    F --> D
+    E -- Yes --> G{Does the test fail without the fix?}
+    G -- No --> H[The test proves nothing, make it closer to the phone]
+    H --> C
+    G -- Yes --> I[Run it with the fix]
+    I --> J{Passed, and no kernel faults?}
+    J -- No --> K[Correct the fix]
+    K --> I
+    J -- Yes --> L[/Output: result, and what was not covered/]
+    L --> M([End])
+```
+
 ## Tools
 
 `scripts/` holds everything. It needs `qemu-system-arm` (package name, with
