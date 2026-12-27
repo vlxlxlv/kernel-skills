@@ -1,12 +1,13 @@
 ---
 name: kernel-fixes
-description: Ready fixes with steps and patches for Android kernels on MediaTek and Transsion phones (Infinix, Tecno, itel) and for moving vendor drivers to Linux 6.x up to 6.18. Use it whenever a MediaTek or Transsion kernel does not build on a newer version, or when a ported kernel shows a known symptom such as a frozen logo, soft reboot in XOS or HiOS, overheating, dead WiFi, Bluetooth, USB, touch, torch, camera, SD card or fingerprint, a game that closes at the start, or /data that does not mount. Also use it at the start of a port to another device, to check a kernel tree for all known problems at once.
+description: Ready fixes with steps and patches for Android kernels on MediaTek and Transsion phones (Infinix, Tecno, itel) and for moving vendor drivers to Linux 6.x up to 6.18. Use it whenever a MediaTek or Transsion kernel does not build on a newer version, or when a ported kernel shows a known symptom such as a frozen logo, soft reboot in XOS or HiOS, overheating, dead WiFi, Bluetooth, USB, touch, torch, camera, SD card or fingerprint, WiFi that drops by itself, slow or aborted fast charging, stuttering video, a black night photo, missing VoLTE, apps that close by themselves, a game that closes at the start, or /data that does not mount. Also use it at the start of a port to another device, to check a kernel tree for all known problems at once.
 ---
 
 # Known fixes for MediaTek, Transsion and Linux 6.18
 
-A collection of problems that were found and fixed on a real port (Infinix
-X6815C/X6815D, MT6877, 4.19 to 6.18). Each recipe has the symptom, a check for
+A collection of problems that were found and fixed on two real ports: Infinix
+X6815C/X6815D (MT6877, 4.19 to 6.18, all built in) and Infinix X6837 (MT6789, 6.12 to
+6.18, GKI with modules and vendor blobs for 5.10). Each recipe has the symptom, a check for
 **your** device, the steps and, mostly, a patch.
 
 ## Which file to read
@@ -17,6 +18,7 @@ X6815C/X6815D, MT6877, 4.19 to 6.18). Each recipe has the symptom, a check for
 | build errors on 6.x, or an old API | [references/linux-6.18.md](references/linux-6.18.md) |
 | a MediaTek phone that builds but misbehaves | [references/mediatek.md](references/mediatek.md) |
 | an Infinix, Tecno or itel phone, or XOS/HiOS | [references/transsion.md](references/transsion.md) |
+| apps that close, VoLTE, blur, missing ADB | [references/rom-side.md](references/rom-side.md) |
 
 Search by symptom first. Read only the file that you need.
 
@@ -56,6 +58,10 @@ Both only read. A hit is a place to look at, not a proven bug.
 | `patches/common/` | apply to a plain Google `android17-6.18-lts` tree. Tested with 6.18.70 |
 | `patches/mediatek/` | need the MediaTek vendor drivers in the tree. Take them as a model if the paths differ |
 | `patches/transsion/` | need the board drivers of a Transsion phone |
+
+Some patches come from a tree with the vendor drivers in a repository of their own.
+Their paths start at that repository, so apply them there or with `git am
+--directory=<folder>`.
 
     git am --3way patches/common/schedtune.patch
     git am patches/common/sdcardfs-1.patch patches/common/sdcardfs-2.patch

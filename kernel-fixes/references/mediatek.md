@@ -1,7 +1,8 @@
 # MediaTek recipes
 
-Found on MT6877 with a vendor image for 4.19. The drivers are shared by the
-whole Dimensity 700 to 1200 generation and older Helio chips, the values are not.
+Found on MT6877 with a vendor image for 4.19, and on MT6789 with vendor blobs for
+5.10 and drivers as modules on a GKI kernel. The drivers are shared by the whole
+Dimensity 700 to 1200 generation and older Helio chips, the values are not.
 
 ## Contents
 
@@ -14,6 +15,8 @@ whole Dimensity 700 to 1200 generation and older Helio chips, the values are not
 - Camera and video
 - CPU and GPU frequency
 - Heat and power HAL
+- Charging and battery
+- Sleep
 - Audio
 - Modem
 - Shared buffers for old vendor images
@@ -133,6 +136,32 @@ All four hang on one chip, `conninfra`. If all are dead, look there first.
   not mounted yet
 - built-in drivers are started by user space through an ioctl, not at boot
 
+### WiFi drops by itself and connects again
+
+**Symptom.** Rare, with a strong signal, mostly while the phone is awake. Other
+devices on the same access point stay connected.
+
+**Check.**
+1. `dumpsys wifi | grep NETWORK_DISCONNECTION`: `local_gen=false reason=6` or 7.
+2. The driver log shows `Rx Deauth frame ,DA[..]`. Compare that address with the
+   one of the phone. The line has the level INFO, so a quiet log hides it.
+
+**Cause.** The access point sends a deauth to a station it does not know. Its
+address can have the group bit set. gen4m compares the address only for unicast
+frames, takes the frame as its own and disconnects.
+
+**Do.** Accept only the own address and broadcast, for disassoc frames as well:
+`wlan-deauth-address.patch` (phone)
+
+### Other WiFi and Bluetooth recipes
+
+| Symptom | Do |
+|---|---|
+| no `wlan0`, "EMI not ready" or a zero address at probe | the module loads before WMT knows the memory region. Defer, and try again from the AXI probe: `wlan-emi-defer.patch` (phone) |
+| panic under kCFI in a WMT callback | the callback takes an enum, its pointer type a `UINT32`: `wmt-cfi-callbacks.patch` (phone) |
+| the driver never learns that the screen is off | an out-of-tree build has no Kconfig symbol for the display driver. Define `CONFIG_DRM_MEDIATEK_V2` for it |
+| clang refuses the channel tables | channels above 127 do not fit in `int8_t`: `wlan-channel-tables.patch` (phone) |
+
 ## Storage and SD card
 
 | Symptom | Do |
@@ -152,6 +181,33 @@ All four hang on one chip, `conninfra`. If all are dead, look there first.
 | WARN in `v4l2_open` for the camera | `camera-dpe-v4l2-fh.patch` |
 | camera calibration is not read | request struct and maximum size per sensor, see transsion.md |
 | preview ok, service dies when it closes | a sysfs file, see transsion.md |
+
+### The HEVC decoder is there but nothing uses it
+
+**Symptom.** Some videos stutter, others play well. The CPU decodes them.
+
+**Check.**
+1. `dumpsys media.metrics | grep hevc`: `c2.mtk.hevc.decoder` with
+   `errcode=-22, errstate=CONFIGURING`, then `c2.android.hevc.decoder`.
+2. `dumpsys media.player`: the MediaTek decoder has `profile/levels: []`.
+3. Ask the driver with `VIDIOC_ENUM_FMT` and `VIDIOC_ENUM_FRAMESIZES`. A format
+   without a frame size is the fault.
+
+**Cause.** The daemon knows only the private fourcc `H265`. Newer Codec2 blobs ask
+for `HEVC`. The profile and level travel in the frame size entry, so the new name
+has to be in **both** tables, for the decoder and for the encoder.
+
+**Do.** `vcodec-hevc-framesizes.patch` (phone)
+
+### More video and camera recipes
+
+| Symptom | Do |
+|---|---|
+| no hardware codec works, the daemon does not answer | the message layout follows the vendor blobs, not the kernel. Blobs for 5.10 need the 5.10 driver, ported to the new API. Do not adapt the new driver field by field |
+| rear camera stalls from the second start on | genpd keeps every domain on until `sync_state()`, which never comes when one consumer is missing. The ISP keeps its old state: `scpsys-sync-state.patch` (phone) |
+| broken pictures, cache errors on shared buffers | the core dropped `cache_sgt_mapping`, MediaTek importers rely on it: `heaps-keep-mapped.patch` (phone) |
+| the kernel stops while it dumps the SCP | with secure dump the region must not be mapped: `scp-secure-dump.patch` (phone) |
+| recording starts well and falls to about 13 fps | the stabiliser holds more frames than the recorder has buffers. Lower its look-ahead, here `debug.morpho.eis.delay_num_video` from the default to 5 of 12 (phone) |
 
 ## CPU and GPU frequency
 
@@ -180,10 +236,49 @@ value or an error, a "wait" has to wait.
 Also check: thermal zones need the interface of this kernel, the CPU isolation
 calls of old MediaTek schedulers do not exist, and no `BUG_ON` in thermal code.
 
+### The CPU is never throttled
+
+**Check.** `ls /sys/class/thermal/cooling_device*/type` has no `cpufreq-*`.
+
+**Do.** Without `#cooling-cells` in the CPU nodes no cooling device is registered:
+`dts-cpu-cooling-cells.patch` (phone). Then look whether the thermal HAL may write
+`cur_state`: owner and SELinux label.
+
+### Do not turn on DRAM scaling as an afterthought
+
+A missing `mtk-dvfsrc-start` module keeps the memory at its highest speed. That
+costs power, but it works. Loading the module without correct bandwidth requests
+of the display gave hundreds of `RDMA0/OVL0 underflow` and a broken picture. Check
+first that the display votes are not zero.
+
+## Charging and battery
+
+Test with a wall charger, for more than 15 minutes, and write down voltage and
+current. A computer port shows nothing, and the first minutes can look perfect.
+
+| Symptom | Check | Do |
+|---|---|---|
+| charging current far above the limit | the "no limit" value -1 is used as a current, the charger clamps it to its maximum | `charger-negative-limit.patch` (build). The same mistake was in two algorithms |
+| the battery daemon does not start, or never reports 0 % | the vendor `fuelgauged` speaks an older netlink layout | `battery-fuelgauged-a13.patch` (phone) as a model |
+| no charger or battery temperature from the PMIC ADC | `iio_read_channel_processed()` refuses `IIO_VAL_INT_MULTIPLE` | `auxadc-processed.patch` (phone) |
+| fast charging stops or never starts | transsion.md, "Fast charging" | |
+
+## Sleep
+
+Compare `/proc/uptime` with the monotonic time of the kernel log over a night. The
+difference is the time asleep. When it is zero:
+
+- `/sys/kernel/debug/wakeup_sources`, or `dumpsys suspend_control_internal`
+- a driver that takes a wakeup source **inside** its own suspend callback aborts
+  every suspend. See `patches/transsion/rfc-suspend.patch` (phone)
+
 ## Audio
 
 - "CPU DAI ... not registered", the sound card never appears: the audio DSP is
   turned on but the stock kernel does not use it. Compare `MTK_ADSP` options.
+- No sound from the speaker, the amplifier probes: `mtk_spk_set_ext_pa()` does
+  nothing until a callback is registered.
+  `patches/transsion/sound-aw87xxx-callback.patch` (phone)
 - Crash or wrong sound after a deferred probe: the links are static and keep
   pointers to memory of the failed probe. Clear them. See
   `patches/transsion/sound-fs18xx.patch`.
@@ -196,6 +291,8 @@ calls of old MediaTek schedulers do not exist, and no `BUG_ON` in thermal code.
 | `net.tcp_pacing_shift` missing | `ccmni-sysctl-sentinel.patch` |
 | SIM vanishes for some seconds | Android restarted and reset the modem. Look for the reason of the restart |
 | no SIM at all | the same with the stock kernel? is a card in it? IMEI there? |
+| modem never boots, or its ports are missing | which protocol does the modem speak? A gen95 modem (`MOLY.LR13`) needs the `md_id` based stack, not the newest `eccci` |
+| calls work, VoLTE does not | rom-side.md, "VoLTE" |
 | no 5G | is it offered at this place? `isNrAvailable` in the bug report |
 
 The type of the modem comes from its firmware. Compare

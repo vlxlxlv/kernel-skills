@@ -27,8 +27,10 @@ edit. Hits for `sysctl-sentinel`, `old-time` and `bug-on` always need a look.
 |---|---|---|
 | `kbuild-quotes` | string options reach Makefiles **without** quotes, so `ifeq ($(CONFIG_X),"mt6877")` is never true and drivers vanish silently | compare with `mt6877`. `patches/mediatek/kbuild-unquoted-strings.patch` |
 | `kbuild-src` | `$(src)` already has the path of the source tree | use `$(src)` instead of `$(srctree)/$(src)`. `kbuild-src-path.patch` |
+| | `MODULE_IMPORT_NS(NAME)` | the argument is a string: `MODULE_IMPORT_NS("NAME")` |
 | `kbuild-extra-cflags` | `EXTRA_CFLAGS` is ignored, include paths are lost | `ccflags-y` |
 | `kbuild-werror` | newer compilers warn more | drop it, use `CONFIG_WERROR` if you want it |
+| | clang 24 refuses constants that do not fit their type | fix the type, do not turn the warning off. It found a table of channel numbers in `int8_t` |
 | | objects collected with `find` are not found | list them in the Makefile |
 | | `ifeq (..,m)` around an option also matches an option that is off | let Kconfig define the macro |
 
@@ -51,6 +53,8 @@ look for bugs in code that is not in the kernel.
 | `set-fs`, `compat-alloc` | gone. Copy into kernel memory, handle 32-bit callers in the ioctl itself |
 | `wakeup-remove` | `wakeup_source_unregister()`. Always pass a device when you register |
 | `bug-on` | replace a `BUG_ON()` for a state that the hardware can reach with a message. `clkchk-no-bug.patch` |
+| | `timer_container_of()`, `timer_delete()`, `hrtimer_setup()` with the callback. Alarm callbacks return nothing |
+| | `debugfs_create_str()` warns about a NULL string |
 | | procfs files need `struct proc_ops` |
 | | arrays of binary attributes are constant |
 | | tables for `of_match_device()` need an empty last entry. `clkbuf-table-end.patch` |
@@ -111,6 +115,9 @@ static int my_notify(struct notifier_block *nb, unsigned long event, void *data)
 | `thermal-bind` | zones answer `.should_bind`, `bind` and `unbind` are gone, and there is one polling delay. `thermal-zone-interface.patch` is a complete example |
 | `cpufreq-attr` | the core creates `scaling_available_frequencies`. A second one fails with -EEXIST, **the driver does not register and the CPU stays at the boot frequency**. `cpufreq-duplicate-attribute.patch` (phone) |
 | | table helpers take the policy, `exit` returns nothing |
+| | `power_supply_get_by_phandle()` is `power_supply_get_by_reference()`, the config takes a `fwnode` |
+| | `iio_read_channel_processed()` refuses `IIO_VAL_INT_MULTIPLE`. `auxadc-processed.patch` (phone) |
+| | genpd keeps domains on until `sync_state()`. `scpsys-sync-state.patch` (phone) |
 | | PM QoS classes are gone, use the CPU latency QoS functions |
 | | the OPP core passes `opp-level` on as performance state by itself |
 
@@ -123,6 +130,9 @@ static int my_notify(struct notifier_block *nb, unsigned long event, void *data)
 | `follow-pfn` | `follow_pfnmap_start()` and `follow_pfnmap_end()` |
 | `iommu-ops` | `domain_alloc_paging`, the page sizes belong to the domain, map takes a count. `iommu-interface.patch` |
 | | registering an IOMMU configures **all** devices that refer to it and stops at the first error. One bad node in the device tree turns the display off. See mediatek.md |
+| | `__dma_fence_is_later()` takes the fence first, the `*_value_str` callbacks are gone |
+| | f2fs checks the size of its node cache only on writes, a walk over a big tree fills the memory. `patches/common/f2fs-node-cache.patch` (phone) |
+| | the core no longer caches the mapping of an attachment. `heaps-keep-mapped.patch` (phone) |
 | | ION is gone, use DMA-BUF heaps. For an old vendor image see mediatek.md |
 
 ## Sound
@@ -138,7 +148,7 @@ static int my_notify(struct notifier_block *nb, unsigned long event, void *data)
 |---|---|---|
 | sdcardfs | the stock config has `SDCARD_FS=y` and `/data` has no case folding | `patches/common/sdcardfs-*.patch`, `CONFIG_SDCARD_FS=y`, `FUSE_BPF` off |
 | schedtune | the stock config has `SCHED_TUNE=y` | `patches/common/schedtune.patch`, `CONFIG_CGROUP_SCHEDTUNE=y` |
-| ashmem in C | you build without Rust | revert the Google commit "Remove C ashmem and memfd-ashmem-shim drivers" |
+| ashmem in C | you build without Rust | revert the Google commit "Remove C ashmem and memfd-ashmem-shim drivers". Check that a mapping cannot be larger than the region and that `mprotect()` cannot bring back forbidden rights |
 | `firmware_load` check in SELinux | the ROM policy does not know the permission, all firmware fails with -13 | `patches/common/selinux-firmware-load.patch`. It makes one check weaker, so drop it when the policy knows the permission |
 
 ## Includes

@@ -1,7 +1,7 @@
 # Transsion recipes
 
 Infinix, Tecno and itel phones with XOS, HiOS or an AOSP ROM on their vendor
-image. Found on X6815C/X6815D. The interfaces are the same on many models of the
+image. Found on X6815C/X6815D and X6837. The interfaces are the same on many models of the
 same Android version, so check them on yours.
 
 ## Contents
@@ -15,6 +15,8 @@ same Android version, so check them on yours.
 - Touch
 - Fingerprint and regulator limits
 - Camera calibration
+- Night mode takes a black photo
+- Fast charging
 - NFC
 - Audio amplifier
 - Boot image, dtbo, recovery
@@ -107,6 +109,8 @@ driver name in `flashlight-device.c`. Add yours with the numbers of the old
 kernel. `flashlight-aw3644-channels.patch` (phone). The AW36515 is register
 compatible with the AW3644: `flashlight-aw36515.patch` (phone)
 
+OCP81375: `flashlight-ocp81375-channels.patch` (phone)
+
 ## Touch
 
 Controllers in the panel (NT36xxx and similar) have no flash. Without firmware
@@ -144,6 +148,56 @@ broken or of another kind. Transsion uses several vendors for one model.
 - `cam-cal-16k.patch`: sensors that are not listed can only be read up to 8K. Take
   the size of the EEPROM of your sensors.
 
+## Night mode takes a black photo
+
+**Symptom.** Super Night in the Transsion camera saves a file, but it is black and
+small. The other modes work.
+
+**Check.** During the capture the camera service writes:
+
+    KSSupernightProvider: cannot open tran_imgsensor_info!!!
+    AncSDK: Invalid path for lib_adapter!, path: libanc_hdr_adapter__back_g97.so
+    KSSupernightProvider: process_images failed!
+
+The name between the two underscores is empty.
+
+**Cause.** The algorithm reads the module names of the sensors from
+`/sys/devices/virtual/sensordrv/tran_imgsensor/tran_imgsensor_info`:
+
+    BACK_CAMERA=<sensor>_<module code>
+    FRONT_CAMERA=<sensor>_<module code>
+
+**Do.** Provide the file: `tran-imgsensor-info.patch` (build). Take the names from
+the libraries in **your** vendor image, `ls vendor/lib64/libanc_hdr_adapter_*`. If
+there is more than one module per sensor, read the code from the EEPROM.
+
+**Test it before you ship it.** You can try the file without a new kernel: mount a
+tmpfs with the SELinux context of the directory over
+`/sys/devices/virtual/sensordrv`, put the file there, take a photo, unmount. On the
+X6837 the library then loads and merges the frames, but its denoiser aborts with
+`GetKernel failed ... ConvertC1ToC4`, an OpenCL program that the newer GPU blobs of
+that ROM do not provide. The camera service crashes, which is worse than a black
+photo. So the file alone is only half of the fix, and the second half is open.
+
+**Do not mix it up.** The app also asks for the services `transsion.campostalgo`
+and `IBGService`. They belong to the stock system image and are missing on AOSP.
+That costs post-processing, it does not make a photo black.
+
+## Fast charging
+
+Adapters for these phones speak RFC over D+ and D-, besides PD and PPS.
+
+| Symptom | Cause | Do |
+|---|---|---|
+| fast for about 10 minutes, then 5 V and 2 A | the adapter limits how long it gives full power. Stock goes on with 70 % of the rated power, a port that stops loses the session | `pe5-power-duration.patch` (build, follows the disassembly of the stock module) |
+| the phone never sleeps with this driver loaded | the wakeup source in the suspend callback | `rfc-suspend.patch` (phone) |
+| stays at 5 V, authentication is repeated for ever | the 9 V fallback never gets its turn | `pe5-auth-fallback.patch` (build) |
+| charging reacts late after some days | an interrupt handler returned `IRQ_NONE`, the kernel turned the line off | `sc8950-irq-handled.patch` (phone) |
+| other current than stock above 4.2 V, or with an old battery | limits that only the stock driver reads from the overlay | `pe5-charging-limits.patch` (phone) |
+
+Read the limits from the **live** device tree (`/proc/device-tree`), not from the
+base file. The `dtbo` changes them. Do not raise a limit above stock.
+
 ## NFC
 
 If the stock overlay has a second node with the same I2C address
@@ -154,6 +208,10 @@ driver never binds. Only a changed overlay helps, so leave NFC for later.
 
 FourSemi FS18xx: `sound-fs18xx.patch`. Add its type at the **end** of the list of
 amplifiers, the numbers are used elsewhere.
+
+Awinic AW87xxx: register the speaker callback (`sound-aw87xxx-callback.patch`,
+phone). The audio HAL picks a profile by its position in the list, so offer the
+items in the order of the stock driver: `sound-amplifier-scenes.patch` (phone).
 
 ## Boot image, dtbo, recovery
 
