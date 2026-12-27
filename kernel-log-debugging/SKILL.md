@@ -63,6 +63,10 @@ leave such values out of reports and commit messages.
 | "it overheats" | which process uses the CPU, at which frequency? | often a loop, not the thermal driver |
 | "SIM is gone" | always, or after a restart? is a card in it? | a restart of Android resets the modem |
 | "touch is dead" | after boot only, or always? does screen off and on help? | firmware load or chip detection |
+| "WiFi drops" | `local_gen` and the reason in `dumpsys wifi`. Does another device drop too? | the access point, the framework and the driver can all end it |
+| "the app crashes" | is there a tombstone, or did lmkd kill it? | a kill for memory looks the same to the user |
+| "it charges fast" or "slowly" | voltage and current over the whole time | the mode can change after some minutes |
+| "video stutters" | which decoder, with which error? `dumpsys media.metrics` | a refused hardware decoder falls back without a message |
 | "game does not log in" | does it close by itself? | a crash long before the login |
 
 `bootreason=kernel_panic` is no proof. The bootloader may read it from a record
@@ -101,6 +105,18 @@ write down why, so that nobody tries it again.
 **Two misses in a row on the same bug** mean that you do not understand it yet.
 Stop building. Get the comparison from point 1, or a small read-only check
 that decides between the theories without a flash.
+
+### When the phone is on your desk
+
+- Prove that the test ran: read the mode, screen and process back before you judge.
+- Look at what came out. A saved file can be black, and a decoder that starts can be
+  the one in software.
+- Ask the running system, not the file: a property in a module, a policy rule or a
+  config option may never have been used.
+- Save the log **before** you restart. Pull it to the computer, the buffer is small.
+- Take a second device as a control for WiFi, chargers and accounts.
+- Do not touch the phone while somebody uses it, and put every setting back.
+- Measure private pictures by numbers, or use your own test pictures.
 
 ## 5. Fix
 
