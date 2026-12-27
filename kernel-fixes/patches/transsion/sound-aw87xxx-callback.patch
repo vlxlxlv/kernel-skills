@@ -1,0 +1,35 @@
+From 916933ddd98754fd12a99c365a79ef821c8731ef Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] ASoC: codecs: aw87xxx: register the speaker PA callback
+
+mtk_spk_set_ext_pa() does nothing until a callback is registered, so the
+amplifier stayed off.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ sound/soc/codecs/aw87xxx/aw87xxx.c | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/sound/soc/codecs/aw87xxx/aw87xxx.c b/sound/soc/codecs/aw87xxx/aw87xxx.c
+index 6bfa66a..145c722 100644
+--- a/sound/soc/codecs/aw87xxx/aw87xxx.c
++++ b/sound/soc/codecs/aw87xxx/aw87xxx.c
+@@ -13,6 +13,7 @@
+ #include <linux/workqueue.h>
+ #include <sound/control.h>
+ #include <sound/soc.h>
++#include "../../mediatek/common/mtk-sp-spk-amp.h"
+ #include "aw87xxx.h"
+ #include "aw87xxx_log.h"
+ #include "aw87xxx_pid_reg.h"
+@@ -1018,6 +1019,9 @@ static int aw87xxx_i2c_probe(struct i2c_client *client)
+ 	list_add(&aw87xxx->list, &g_aw87xxx_list);
+ 	mutex_unlock(&g_aw87xxx_mutex_lock);
+ 
++	/* let the speaker widget switch the PA through mtk_spk_set_ext_pa() */
++	mtk_spk_register_ext_pa(aw87xxx_set_profile);
++
+ 	AW_DEV_LOGI(aw87xxx->dev, "succeed");
+ 	return 0;
+ 

@@ -1,0 +1,294 @@
+From c9468259ff74660549202d791c64c8dbfc213a30 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] power: supply: mtk_battery: support the Android 13 fuelgauged
+
+The vendor daemon uses an older revision of the netlink interface. Translate
+its customization data instead of falling back to the recovery gauge, which
+has no aging compensation.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/power/supply/mtk_battery.h        |   4 +
+ drivers/power/supply/mtk_battery_daemon.c | 204 +++++++++++++++++++++-
+ 2 files changed, 205 insertions(+), 3 deletions(-)
+
+diff --git a/drivers/power/supply/mtk_battery.h b/drivers/power/supply/mtk_battery.h
+index 1fb4ac2..d834021 100644
+--- a/drivers/power/supply/mtk_battery.h
++++ b/drivers/power/supply/mtk_battery.h
+@@ -1343,6 +1343,10 @@ struct mtk_battery {
+ 
+ 	/*daemon version control*/
+ 	struct VersionControl fg_version;
++	/* vendor fuelgauged built against the 118-command interface */
++	bool legacy_daemon;
++	void *legacy_cust_data;
++	void *legacy_cust_table;
+ 	int fg_mode;
+ 
+ 	/* hwocv swocv */
+diff --git a/drivers/power/supply/mtk_battery_daemon.c b/drivers/power/supply/mtk_battery_daemon.c
+index 31c6324..868c98e 100644
+--- a/drivers/power/supply/mtk_battery_daemon.c
++++ b/drivers/power/supply/mtk_battery_daemon.c
+@@ -146,6 +146,161 @@ void fg_cmd_check(struct mtk_battery *gm, struct afw_header *msg)
+ 	}
+ }
+ 
++/*
++ * Vendor images from the Android 13 era ship a fuelgauged that speaks an
++ * older revision of this interface: the command lists are strict prefixes
++ * of the current ones, while the two customization blobs lack the members
++ * added later. Rejecting it leaves the device on the in-kernel recovery
++ * gauge, which has neither aging compensation nor persistent state, so
++ * translate the blobs instead.
++ */
++#define FGD_LEGACY_DAEMON_CMDS	(FG_DAEMON_CMD_GET_BH_DATA + 1)
++#define FGD_LEGACY_KERNEL_CMDS	(FG_KERNEL_CMD_GET_DYNAMIC_CV + 1)
++#define FGD_LEGACY_INTR_MASK	(FG_INTR_BAT_PLUGIN - 1)
++
++struct fgd_legacy_table {
++	int temperature;
++	int q_max;
++	int q_max_h_current;
++	int pseudo1;
++	int pseudo100;
++	int pmic_min_vol;
++	int pon_iboot;
++	int qmax_sys_vol;
++	int shutdown_hl_zcv;
++	int size;
++	struct fuelgauge_charge_pseudo100_s r_pseudo100;
++	struct fuelgauge_profile_struct fg_profile[100];
++};
++
++struct fgd_legacy_custom_table {
++	int active_table_number;
++	struct fgd_legacy_table fg_profile[MAX_TABLE];
++	int temperature_tb0;
++	int fg_profile_temperature_0_size;
++	struct fuelgauge_profile_struct fg_profile_temperature_0[100];
++	int temperature_tb1;
++	int fg_profile_temperature_1_size;
++	struct fuelgauge_profile_struct fg_profile_temperature_1[100];
++};
++
++#define FGD_CUST_OFF(member)	offsetof(struct fuel_gauge_custom_data, member)
++/* everything up to low_tracking_jump, minus bat_bh_en and show_aging_period */
++#define FGD_LEGACY_CUST_LEN	(FGD_CUST_OFF(low_tracking_jump) - 2 * sizeof(int))
++#define FGD_LEGACY_TABLE_LEN	sizeof(struct fgd_legacy_custom_table)
++
++static_assert(FGD_LEGACY_DAEMON_CMDS == 118);
++static_assert(FGD_LEGACY_KERNEL_CMDS == 17);
++static_assert(FGD_LEGACY_CUST_LEN == 776);
++static_assert(FGD_LEGACY_TABLE_LEN == 39020);
++
++static bool legacy_daemon = true;
++module_param(legacy_daemon, bool, 0644);
++MODULE_PARM_DESC(legacy_daemon, "Accept a fuelgauged using the 118-command interface");
++
++static bool fgd_is_legacy_version(const struct VersionControl *ver)
++{
++	return ver->daemon_cmds == FGD_LEGACY_DAEMON_CMDS &&
++		ver->kernel_cmds == FGD_LEGACY_KERNEL_CMDS &&
++		ver->custom_data_len == FGD_LEGACY_CUST_LEN &&
++		ver->custom_table_len == FGD_LEGACY_TABLE_LEN;
++}
++
++static bool fgd_legacy_enable(struct mtk_battery *gm)
++{
++	struct device *dev = &gm->gauge->pdev->dev;
++
++	if (!READ_ONCE(legacy_daemon) || !fgd_is_legacy_version(&gm->fg_version))
++		return false;
++
++	if (!gm->legacy_cust_data)
++		gm->legacy_cust_data = devm_kzalloc(dev, FGD_LEGACY_CUST_LEN,
++			GFP_KERNEL);
++	if (!gm->legacy_cust_table)
++		gm->legacy_cust_table = devm_kzalloc(dev, FGD_LEGACY_TABLE_LEN,
++			GFP_KERNEL);
++
++	return gm->legacy_cust_data && gm->legacy_cust_table;
++}
++
++static void fgd_legacy_fill_cust_data(struct mtk_battery *gm)
++{
++	const char *src = (const char *)&gm->fg_cust_data;
++	char *dst = gm->legacy_cust_data;
++	const size_t bh = FGD_CUST_OFF(bat_bh_en);
++	const size_t ag = FGD_CUST_OFF(show_aging_period);
++	const size_t end = FGD_CUST_OFF(low_tracking_jump);
++	int *version = gm->legacy_cust_data;
++
++	memcpy(dst, src, bh);
++	memcpy(dst + bh, src + bh + sizeof(int), ag - bh - sizeof(int));
++	memcpy(dst + ag - sizeof(int), src + ag + sizeof(int),
++		end - ag - sizeof(int));
++
++	/* the daemon compares versionID1..3 with its own build */
++	version[0] = FGD_LEGACY_DAEMON_CMDS;
++	version[1] = FGD_LEGACY_CUST_LEN;
++	version[2] = FGD_LEGACY_KERNEL_CMDS;
++}
++
++static void fgd_legacy_fill_cust_table(struct mtk_battery *gm)
++{
++	const struct fuel_gauge_table_custom_data *src = &gm->fg_table_cust_data;
++	struct fgd_legacy_custom_table *dst = gm->legacy_cust_table;
++	int i;
++
++	dst->active_table_number = src->active_table_number;
++	for (i = 0; i < MAX_TABLE; i++) {
++		const struct fuel_gauge_table *s = &src->fg_profile[i];
++		struct fgd_legacy_table *d = &dst->fg_profile[i];
++
++		d->temperature = s->temperature;
++		d->q_max = s->q_max;
++		d->q_max_h_current = s->q_max_h_current;
++		d->pseudo1 = s->pseudo1;
++		d->pseudo100 = s->pseudo100;
++		d->pmic_min_vol = s->pmic_min_vol;
++		d->pon_iboot = s->pon_iboot;
++		d->qmax_sys_vol = s->qmax_sys_vol;
++		d->shutdown_hl_zcv = s->shutdown_hl_zcv;
++		d->size = s->size;
++		d->r_pseudo100 = s->r_pseudo100;
++		memcpy(d->fg_profile, s->fg_profile, sizeof(d->fg_profile));
++	}
++	dst->temperature_tb0 = src->temperature_tb0;
++	dst->fg_profile_temperature_0_size = src->fg_profile_temperature_0_size;
++	memcpy(dst->fg_profile_temperature_0, src->fg_profile_temperature_0,
++		sizeof(dst->fg_profile_temperature_0));
++	dst->temperature_tb1 = src->temperature_tb1;
++	dst->fg_profile_temperature_1_size = src->fg_profile_temperature_1_size;
++	memcpy(dst->fg_profile_temperature_1, src->fg_profile_temperature_1,
++		sizeof(dst->fg_profile_temperature_1));
++}
++
++/* Copy one chunk of a translated blob; the first chunk takes the snapshot. */
++static void fgd_legacy_get_chunk(struct mtk_battery *gm, int cmd,
++	struct afw_data_param *req, struct afw_data_param *rsp)
++{
++	bool table = cmd == FG_DAEMON_CMD_GET_CUSTOM_TABLE;
++	size_t len = table ? FGD_LEGACY_TABLE_LEN : FGD_LEGACY_CUST_LEN;
++	const char *blob = table ? gm->legacy_cust_table : gm->legacy_cust_data;
++
++	if (req->size > DATA_SIZE || req->idx > len ||
++		req->size > len - req->idx) {
++		bm_err(gm, "%s cmd:%d bad range %u+%u\n", __func__, cmd,
++			req->idx, req->size);
++		return;
++	}
++
++	if (req->idx == 0) {
++		if (table)
++			fgd_legacy_fill_cust_table(gm);
++		else
++			fgd_legacy_fill_cust_data(gm);
++	}
++	memcpy(rsp->input, blob + req->idx, req->size);
++}
++
+ void fg_daemon_send_data(struct mtk_battery *gm,
+ 	int cmd, char *rcv, char *ret, int hash)
+ {
+@@ -245,6 +400,10 @@ void fg_daemon_send_data(struct mtk_battery *gm,
+ 		{
+ 			char *ptr;
+ 
++			/* only a read-back used by the debug dump */
++			if (gm->legacy_daemon)
++				break;
++
+ 			if (sizeof(struct fgd_cmd_param_t_custom)
+ 				!= prcv->total_size) {
+ 				bm_err(gm, "%s size is different %d %d hash:%d\n",
+@@ -315,7 +474,12 @@ void fg_daemon_send_data(struct mtk_battery *gm,
+ 					gm->fg_version.custom_data_len,
+ 					gm->fg_version.custom_table_len);
+ 
+-				if (gm->fg_version.daemon_cmds != FG_DAEMON_CMD_FROM_USER_NUMBER ||
++				gm->legacy_daemon = fgd_legacy_enable(gm);
++				if (gm->legacy_daemon) {
++					gm->algo.active = false;
++					bm_err(gm, "[%s]: fuelgauged uses the %d-command interface, translating\n",
++						__func__, gm->fg_version.daemon_cmds);
++				} else if (gm->fg_version.daemon_cmds != FG_DAEMON_CMD_FROM_USER_NUMBER ||
+ 					gm->fg_version.kernel_cmds != FG_KERNEL_CMD_FROM_USER_NUMBER ||
+ 					gm->fg_version.custom_data_len !=
+ 						sizeof(struct fuel_gauge_custom_data) ||
+@@ -385,6 +549,11 @@ void fg_daemon_get_data(struct mtk_battery *gm, int cmd,
+ 	{
+ 		char *ptr;
+ 
++		if (gm->legacy_daemon) {
++			fgd_legacy_get_chunk(gm, cmd, prcv, pret);
++			break;
++		}
++
+ 		if (prcv->idx + prcv->size >
+ 			sizeof(struct fuel_gauge_custom_data)) {
+ 			bm_err(gm, "%s size is different %d %d %d\n",
+@@ -423,6 +592,11 @@ void fg_daemon_get_data(struct mtk_battery *gm, int cmd,
+ 		{
+ 			char *ptr;
+ 
++			if (gm->legacy_daemon) {
++				fgd_legacy_get_chunk(gm, cmd, prcv, pret);
++				break;
++			}
++
+ 			if (prcv->idx + prcv->size >
+ 				sizeof(struct fuel_gauge_table_custom_data)) {
+ 				bm_err(gm, "%s size is different %d %d %d\n",
+@@ -4022,8 +4196,15 @@ static void mtk_battery_daemon_handler(struct mtk_battery *gm, void *nl_data,
+ 		int imix;
+ 		bool valid = 0;
+ 
+-		imix =  gauge_get_average_current(gm, &valid);
+-
++		/*
++		 * The older daemon wants the load the system may draw, in
++		 * 0.1 mA, and declares the battery empty below its threshold.
++		 * Report the limit until DLPT has provided a measurement.
++		 */
++		if (gm->legacy_daemon)
++			imix = UNIT_TRANS_10 * (gm->imix > 0 ? gm->imix : 5500);
++		else
++			imix = gauge_get_average_current(gm, &valid);
+ 
+ 		ret_msg->data_len += sizeof(imix);
+ 		memcpy(ret_msg->data, &imix, sizeof(imix));
+@@ -4837,6 +5018,16 @@ static void mtk_battery_daemon_handler(struct mtk_battery *gm, void *nl_data,
+ 				param.data[9],
+ 				param.data[4] * param.data[6] / 10000);
+ 
++		if (gm->legacy_daemon) {
++			/* it predates FG_DAEMON_CMD_SEND_DAEMON_DATA */
++			gm->daemon_data.qmxa_t_0ma = param.data[0];
++			gm->daemon_data.aging_factor = param.data[1];
++			gm->daemon_data.loading_factor1 = param.data[2];
++			gm->daemon_data.loading_factor2 = param.data[3];
++			gm->daemon_data.quse = param.data[4];
++			break;
++		}
++
+ 		psy = power_supply_get_by_name("mtk-gauge");
+ 		if (psy == NULL) {
+ 			bm_err(gm, "[%s] get mtk-gauge power supply fail\n", __func__);
+@@ -5677,6 +5868,13 @@ int wakeup_fg_daemon(struct mtk_battery *gm, unsigned int flow_state, int cmd, i
+ 	struct afw_header *fgd_msg;
+ 	int size = AFW_MSG_HEADER_LEN + sizeof(flow_state);
+ 
++	if (gm->legacy_daemon) {
++		/* drop events and commands the daemon does not know */
++		flow_state &= FGD_LEGACY_INTR_MASK;
++		if (flow_state == 0 || cmd >= FGD_LEGACY_KERNEL_CMDS)
++			return 0;
++	}
++
+ 	if (size > (PAGE_SIZE << 1))
+ 		fgd_msg = vmalloc(size);
+ 	else {

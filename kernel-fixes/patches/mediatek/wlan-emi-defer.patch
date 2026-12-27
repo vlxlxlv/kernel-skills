@@ -1,0 +1,76 @@
+From 989bf2b770eac31781ce85d915a37721be97a306 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:10 +0700
+Subject: [PATCH] connectivity: wlan: map the EMI region once WMT has set it up
+
+The driver can load before WMT has filled in the EMI address. Defer in that
+case and retry from the AXI probe.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ connectivity/wlan/core/gen4m/os/linux/gl_emi.c  | 17 +++++++++++++++++
+ .../wlan/core/gen4m/os/linux/hif/axi/axi.c      |  9 +++++++++
+ 2 files changed, 26 insertions(+)
+
+diff --git a/connectivity/wlan/core/gen4m/os/linux/gl_emi.c b/connectivity/wlan/core/gen4m/os/linux/gl_emi.c
+index 6e0c274..722abf0 100644
+--- a/connectivity/wlan/core/gen4m/os/linux/gl_emi.c
++++ b/connectivity/wlan/core/gen4m/os/linux/gl_emi.c
+@@ -139,6 +139,9 @@ int32_t emi_mem_init(struct mt66xx_chip_info *chip, void *dev)
+ 	struct EMI_MEM_INFO *emi = &chip->rEmiInfo;
+ 	int32_t ret = 0;
+ 
++	if (emi->initialized)
++		return 0;
++
+ #if defined(UT_TEST_MODE) && defined(CFG_BUILD_X86_PLATFORM)
+ 	/* Refer 6765 dts setting */
+ 	emi->size = 0x400000;
+@@ -185,6 +188,16 @@ int32_t emi_mem_init(struct mt66xx_chip_info *chip, void *dev)
+ 
+ 	if (emi_is_remap_type(emi->type)) {
+ 		struct resource *res;
++
++		/* WMT fills in the region only once it has probed the chip */
++		if (!emi->pa || !emi->size) {
++			DBGLOG(HAL, WARN,
++				"EMI not ready yet, pa(%pa) size(0x%x)\n",
++				&emi->pa, emi->size);
++			ret = -EPROBE_DEFER;
++			goto exit;
++		}
++
+ 		emi->isReqMemRegSuccess = FALSE;
+ 		res = request_mem_region(emi->pa, emi->size, EMI_NAME);
+ 		if (!res) {
+@@ -197,6 +210,10 @@ int32_t emi_mem_init(struct mt66xx_chip_info *chip, void *dev)
+ 			emi->isReqMemRegSuccess = TRUE;
+ 		}
+ 		emi->va = ioremap(emi->pa, emi->size);
++		if (!emi->va && emi->isReqMemRegSuccess) {
++			release_mem_region(emi->pa, emi->size);
++			emi->isReqMemRegSuccess = FALSE;
++		}
+ 	}
+ 
+ 	if (emi->va == NULL) {
+diff --git a/connectivity/wlan/core/gen4m/os/linux/hif/axi/axi.c b/connectivity/wlan/core/gen4m/os/linux/hif/axi/axi.c
+index e1c9eec..09c77b7 100644
+--- a/connectivity/wlan/core/gen4m/os/linux/hif/axi/axi.c
++++ b/connectivity/wlan/core/gen4m/os/linux/hif/axi/axi.c
+@@ -165,6 +165,15 @@ static int hifAxiProbe(void)
+ 		goto out;
+ 	}
+ 
++#if (CFG_MTK_ANDROID_WMT == 1)
++	/* The region may not have been known yet when the module was loaded */
++	ret = emi_mem_init(prChipInfo, pdev);
++	if (ret) {
++		DBGLOG(INIT, ERROR, "emi_mem_init fail(%d)!\n", ret);
++		goto out;
++	}
++#endif
++
+ 	if (pfWlanProbe((void *) pdev, (void *) prDriverData) !=
+ 			WLAN_STATUS_SUCCESS) {
+ 		DBGLOG(INIT, ERROR, "pfWlanProbe fail!\n");

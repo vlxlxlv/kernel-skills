@@ -1,0 +1,26 @@
+From bbef239702e02321ff8d1fc2ad99da1c72e71099 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:41 +0700
+Subject: [PATCH] power: supply: sc8950: return IRQ_HANDLED from the interrupt
+
+Returning IRQ_NONE makes the kernel disable the line after 100000
+interrupts.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/power/supply/sc8950.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/power/supply/sc8950.c b/drivers/power/supply/sc8950.c
+index 3a22a1a..be4a2e2 100644
+--- a/drivers/power/supply/sc8950.c
++++ b/drivers/power/supply/sc8950.c
+@@ -579,7 +579,7 @@ static irqreturn_t sc8950_irq_handler(int irq, void *data)
+ 
+ 	dev_info(info->dev, "%s\n", __func__);
+ 	queue_work(info->irq_wq, &info->irq_work);
+-	return IRQ_NONE;
++	return IRQ_HANDLED;
+ }
+ 
+ static void sc8950_chg_set_usbsw(struct sc8950_chip *info, int usbsw)

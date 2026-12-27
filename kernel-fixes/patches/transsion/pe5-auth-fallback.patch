@@ -1,0 +1,109 @@
+From 9bf961fc47009ceb2e7b512f64b3f647b8f6b8c7 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:41 +0700
+Subject: [PATCH] power: supply: mtk_pe5: fall back when authentication keeps
+ failing
+
+Give up after six attempts and leave PPS. Otherwise the fixed 9 V fallback
+never runs and charging stays at 5 V.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/power/supply/mtk_pd_adapter.c |  5 ++++-
+ drivers/power/supply/mtk_pe5.c        | 23 +++++++++++++++++++++++
+ drivers/power/supply/mtk_pe5.h        |  1 +
+ 3 files changed, 28 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/power/supply/mtk_pd_adapter.c b/drivers/power/supply/mtk_pd_adapter.c
+index 28eeddc..0bb91c0 100644
+--- a/drivers/power/supply/mtk_pd_adapter.c
++++ b/drivers/power/supply/mtk_pd_adapter.c
+@@ -577,8 +577,11 @@ static int pd_authentication(struct adapter_device *dev,
+ 	dev_info(info->dev, "%s select cap_idx[%d], power limit[%d,%dW]\n",
+ 			    __func__, apdo_idx, data->pwr_lmt, data->pdp);
+ out:
+-	if (ret != MTK_ADAPTER_OK)
++	if (ret != MTK_ADAPTER_OK) {
+ 		dev_notice(info->dev, "%s fail(%d)\n", __func__, ret);
++		/* leave PPS so that a fixed PDO can be requested again */
++		pd_set_cap(dev, MTK_PD_APDO_END, 5000, 3000);
++	}
+ 	return ret;
+ }
+ 
+diff --git a/drivers/power/supply/mtk_pe5.c b/drivers/power/supply/mtk_pe5.c
+index 4b03a43..48a0335 100644
+--- a/drivers/power/supply/mtk_pe5.c
++++ b/drivers/power/supply/mtk_pe5.c
+@@ -73,6 +73,9 @@ int pe50_get_log_level(void)
+ 	 BIT(EVT_IBATOCP) | BIT(EVT_VOUTOVP) | BIT(EVT_VDROVP) | \
+ 	 BIT(EVT_IBUSUCP_FALL))
+ 
++/* the manager polls readiness a few times per 10 s cycle */
++#define PE50_TA_AUTH_RETRY_MAX	6
++
+ #define PE50_RESET_NOTIFY \
+ 	(BIT(EVT_DETACH) | BIT(EVT_HARDRESET))
+ 
+@@ -3446,6 +3449,7 @@ static bool pe50_is_ta_rdy(struct pe50_algo_info *info)
+ 		if (ret < 0)
+ 			return false;
+ 		data->ta_ready = true;
++		data->ta_auth_fail_cnt = 0;
+ 	}
+ 	return true;
+ }
+@@ -3517,6 +3521,7 @@ static inline int __pe50_plugout_reset(struct pe50_algo_info *info,
+ 
+ 	PE50_DBG("++\n");
+ 	data->ta_ready = false;
++	data->ta_auth_fail_cnt = 0;
+ 	memset(auth_data, 0, sizeof(*auth_data));
+ 	pe50_algo_data_partial_reset(info);
+ 	return pe50_stop(info, sinfo);
+@@ -3960,6 +3965,7 @@ static int pe50_is_algo_ready(struct chg_alg_device *alg)
+ 		PE50_INFO("detach/hardreset happened\n");
+ 		data->notify &= ~PE50_RESET_NOTIFY;
+ 		data->ta_ready = false;
++		data->ta_auth_fail_cnt = 0;
+ 		memset(auth_data, 0, sizeof(*auth_data));
+ 	}
+ 	mutex_unlock(&data->notify_lock);
+@@ -4004,8 +4010,25 @@ static int pe50_is_algo_ready(struct chg_alg_device *alg)
+ 		goto out;
+ 	}
+ 
++	/*
++	 * An adapter that advertises PPS but keeps failing authentication
++	 * must not stay claimed by this algorithm: the fixed 9 V fallback
++	 * would never run and charging would be stuck at 5 V.
++	 */
++	if (data->ta_auth_fail_cnt >= PE50_TA_AUTH_RETRY_MAX) {
++		ret = ALG_TA_NOT_SUPPORT;
++		goto out;
++	}
+ 	if (!pe50_is_ta_rdy(info)) {
+ 		ret = pe50_hal_is_adapter_ready(alg);
++		if (ret == ALG_READY) {
++			/* keep the PD fallback off the adapter while retrying */
++			if (++data->ta_auth_fail_cnt >= PE50_TA_AUTH_RETRY_MAX) {
++				PE50_ERR("TA authentication failed %u times, give up\n",
++					 data->ta_auth_fail_cnt);
++				ret = ALG_TA_NOT_SUPPORT;
++			}
++		}
+ 		goto out;
+ 	}
+ 	ret = ALG_READY;
+diff --git a/drivers/power/supply/mtk_pe5.h b/drivers/power/supply/mtk_pe5.h
+index d5b2b1a..585ceea 100644
+--- a/drivers/power/supply/mtk_pe5.h
++++ b/drivers/power/supply/mtk_pe5.h
+@@ -136,6 +136,7 @@ struct pe50_algo_data {
+ 	/* Algorithm */
+ 	bool inited;
+ 	bool ta_ready;
++	u32 ta_auth_fail_cnt;
+ 	bool run_once;
+ 	bool is_swchg_en;
+ 	bool is_dvchg_en[PE50_DVCHG_MAX];

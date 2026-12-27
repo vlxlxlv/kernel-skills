@@ -1,0 +1,26 @@
+From 35d22eb7e3cc32acf534717c4271a1523f900ed0 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] misc: mediatek: scp: skip the register dump with secure dump
+
+The kernel must not map the dump region when secure dump is enabled.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/misc/mediatek/scp/rv/scp_helper.c | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/misc/mediatek/scp/rv/scp_helper.c b/drivers/misc/mediatek/scp/rv/scp_helper.c
+index 8be75c3..f1a92ce 100644
+--- a/drivers/misc/mediatek/scp/rv/scp_helper.c
++++ b/drivers/misc/mediatek/scp/rv/scp_helper.c
+@@ -2407,7 +2407,8 @@ void scp_recovery_init(void)
+ 	/* init reset by cmd flag */
+ 	scp_reset_by_cmd = 0;
+ 
+-	if (scp_region_info_copy.regdump_start && scp_region_info_copy.regdump_size) {
++	if (!scpreg.secure_dump && scp_region_info_copy.regdump_start &&
++	    scp_region_info_copy.regdump_size) {
+ 		scp_regdump_virt = memremap(
+ 				scp_region_info_copy.regdump_start,
+ 				scp_region_info_copy.regdump_size, MEMREMAP_WC);

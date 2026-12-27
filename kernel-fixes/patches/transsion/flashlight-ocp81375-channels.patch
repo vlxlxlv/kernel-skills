@@ -1,0 +1,42 @@
+From 7e77e489e081b2116b632dd141d30461255a2c8d Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] flashlight: ocp81375: register the torch channels
+
+Select the device table and describe both channels. Without it no
+flashlight was registered and the torch did not turn on.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ Kbuild                                               | 2 ++
+ drivers/misc/mediatek/flashlight/flashlight-device.c | 4 ++--
+ 2 files changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/Kbuild b/Kbuild
+index a07c7f3..9259590 100644
+--- a/Kbuild
++++ b/Kbuild
+@@ -871,6 +871,8 @@ ccflags-y += -I$(DM)/drivers/misc/mediatek/flashlight \
+              -DCONFIG_MTK_TRUSTED_MEMORY_SUBSYSTEM=1 \
+              -DCONFIG_MTK_SECURE_MEM_SUPPORT=1
+ 
++# selects the device table; without it no flashlight is ever registered
++CFLAGS_drivers/misc/mediatek/flashlight/flashlight-device.o += -DCONFIG_MTK_FLASHLIGHT_OCP81375=1
+ obj-m += flashlight.o
+ flashlight-y := \
+     drivers/misc/mediatek/flashlight/flashlight-core.o \
+diff --git a/drivers/misc/mediatek/flashlight/flashlight-device.c b/drivers/misc/mediatek/flashlight/flashlight-device.c
+index 8514788..940d8d5 100644
+--- a/drivers/misc/mediatek/flashlight/flashlight-device.c
++++ b/drivers/misc/mediatek/flashlight/flashlight-device.c
+@@ -96,8 +96,8 @@ const struct flashlight_device_id flashlight_id[] = {
+ #elif IS_ENABLED(CONFIG_MTK_FLASHLIGHT_OCP81375)
+ const struct flashlight_device_id flashlight_id[] = {
+ 	/* {TYPE, CT, PART, "NAME", CHANNEL, DECOUPLE} */
+-	{0, 0, 0, "flashlights-ocp81375", 1, 1},
+-	/* {0, 1, 0, "flashlights-ocp81375", 1, 0}, */
++	{0, 0, 0, "flashlights-ocp81375", 0, 0},
++	{1, 0, 0, "flashlights-ocp81375", 1, 0},
+ };
+ #else
+ const struct flashlight_device_id flashlight_id[] = {

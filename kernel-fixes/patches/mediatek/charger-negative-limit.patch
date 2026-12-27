@@ -1,0 +1,45 @@
+From 8ed7defd70f3353e4ede3da0895f0fbcc41cf276 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] power: supply: mediatek: treat a negative fcc limit as no
+ limit
+
+PD and PE+2.0 used -1 as the charging current, which the charger clamped to
+5.04 A instead of the 3 A limit.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/power/supply/mtk_pd.c  | 4 ++--
+ drivers/power/supply/mtk_pe2.c | 4 ++--
+ 2 files changed, 4 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/power/supply/mtk_pd.c b/drivers/power/supply/mtk_pd.c
+index f45c7d0..f4e735e 100644
+--- a/drivers/power/supply/mtk_pd.c
++++ b/drivers/power/supply/mtk_pd.c
+@@ -714,8 +714,8 @@ static int pd_sc_set_charger(struct chg_alg_device *alg)
+ 	} else
+ 		pd->charging_current1 = pd->sc_charger_current;
+ 
+-	pd->charging_current1 = pd->charging_current1 < pd->mmi_fcc?
+-		pd->charging_current1: pd->mmi_fcc;
++	if (pd->mmi_fcc >= 0)
++		pd->charging_current1 = min(pd->charging_current1, pd->mmi_fcc);
+ 
+ 	if (pd->input_current_limit1 != -1 &&
+ 		pd->input_current_limit1 <
+diff --git a/drivers/power/supply/mtk_pe2.c b/drivers/power/supply/mtk_pe2.c
+index fc4ba26..e3cfc6a 100644
+--- a/drivers/power/supply/mtk_pe2.c
++++ b/drivers/power/supply/mtk_pe2.c
+@@ -710,8 +710,8 @@ static int pe2_sc_set_charger(struct chg_alg_device *alg)
+ 	} else
+ 		pe2->charging_current1 = pe2->sc_charger_current;
+ 
+-	pe2->charging_current1 = pe2->charging_current1 < pe2->mmi_fcc?
+-		pe2->charging_current1: pe2->mmi_fcc;
++	if (pe2->mmi_fcc >= 0)
++		pe2->charging_current1 = min(pe2->charging_current1, pe2->mmi_fcc);
+ 
+ 	if (pe2->input_current_limit1 != -1 &&
+ 		pe2->input_current_limit1 <

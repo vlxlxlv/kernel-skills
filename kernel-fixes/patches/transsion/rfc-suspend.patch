@@ -1,0 +1,35 @@
+From c2a22d1235cf597193d34c5d9d466b30ef546b3c Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] power: supply: mtk_rfc_adapter: do not abort system suspend
+
+rfc_suspend() activated its own wakeup source, which aborted every suspend
+and prevented deep sleep.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/power/supply/mtk_rfc_adapter.c | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/power/supply/mtk_rfc_adapter.c b/drivers/power/supply/mtk_rfc_adapter.c
+index ff94fa4..c5e33a0 100644
+--- a/drivers/power/supply/mtk_rfc_adapter.c
++++ b/drivers/power/supply/mtk_rfc_adapter.c
+@@ -946,13 +946,15 @@ static int rfc_suspend(struct device *dev)
+ 		mutex_unlock(&rfc->lock);
+ 		return -EBUSY;
+ 	}
+-	__pm_stay_awake(rfc->ws);
++	/*
++	 * Don't take rfc->ws here: activating a wakeup source is reported as a
++	 * wakeup event and makes the PM core abort the suspend in progress.
++	 */
+ 	if (rfc->authenticated && !rfc_connected(rfc))
+ 		rfc_reset(rfc);
+ 	ret = rfc_release(rfc);
+ 	if (!ret)
+ 		rfc->suspended = true;
+-	__pm_relax(rfc->ws);
+ 	mutex_unlock(&rfc->lock);
+ 	return ret;
+ }

@@ -1,0 +1,92 @@
+From 26872e0da16688fcff12d199b437a81ad2f53d60 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 19:53:27 +0700
+Subject: [PATCH] misc: mediatek: imgsensor: add tran_imgsensor_info
+
+The night mode of the Transsion camera HAL reads the module names of the
+sensors here to find its tuning library. Without the file the name is empty
+and the photo is black.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ .../imgsensor/src/common/v1_1/imgsensor.c     | 53 +++++++++++++++++++
+ 1 file changed, 53 insertions(+)
+
+diff --git a/drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor.c b/drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor.c
+index a44a5ae..4f31982 100644
+--- a/drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor.c
++++ b/drivers/misc/mediatek/imgsensor/src/common/v1_1/imgsensor.c
+@@ -2410,6 +2410,52 @@ static const struct file_operations gimgsensor_file_operations = {
+ #endif
+ };
+ 
++/*
++ * The Transsion camera algorithms read the module names of the sensors here to
++ * find their tuning library, for example libanc_hdr_adapter_<name>_back_g97.so.
++ */
++static const struct {
++	MUINT32 id;
++	const char *name;
++} tran_module_names[] = {
++	{ S5KHM6SX_SENSOR_ID, "s5khm6sx_17201842" },
++	{ GC32E1_SENSOR_ID, "gc32e1_17201856" },
++};
++
++static ssize_t tran_imgsensor_info_show(struct device *dev,
++		struct device_attribute *attr, char *buf)
++{
++	static const struct {
++		enum IMGSENSOR_SENSOR_IDX idx;
++		const char *key;
++	} cams[] = {
++		{ IMGSENSOR_SENSOR_IDX_MAIN, "BACK_CAMERA" },
++		{ IMGSENSOR_SENSOR_IDX_SUB, "FRONT_CAMERA" },
++	};
++	struct IMGSENSOR_SENSOR *psensor;
++	int len = 0, i, j;
++
++	for (i = 0; i < ARRAY_SIZE(cams); i++) {
++		psensor = imgsensor_sensor_get_inst(cams[i].idx);
++		if (!psensor || !psensor->inst.psensor_list)
++			continue;
++		for (j = 0; j < ARRAY_SIZE(tran_module_names); j++)
++			if (tran_module_names[j].id == psensor->inst.psensor_list->id)
++				len += sysfs_emit_at(buf, len, "%s=%s\n",
++					cams[i].key, tran_module_names[j].name);
++	}
++	return len;
++}
++static DEVICE_ATTR_RO(tran_imgsensor_info);
++
++static struct attribute *tran_imgsensor_attrs[] = {
++	&dev_attr_tran_imgsensor_info.attr,
++	NULL,
++};
++ATTRIBUTE_GROUPS(tran_imgsensor);
++
++static struct device *tran_imgsensor_dev;
++
+ static int imgsensor_probe(struct platform_device *pplatform_device)
+ {
+ 	struct IMGSENSOR *pimgsensor = &gimgsensor;
+@@ -2463,6 +2509,11 @@ static int imgsensor_probe(struct platform_device *pplatform_device)
+ 		return -ENODEV;
+ 	}
+ 
++	tran_imgsensor_dev = device_create_with_groups(pimgsensor->pclass, NULL,
++			MKDEV(0, 0), NULL, tran_imgsensor_groups, "tran_imgsensor");
++	if (IS_ERR(tran_imgsensor_dev))
++		tran_imgsensor_dev = NULL;
++
+ 	phw->common.pplatform_device = pplatform_device;
+ 
+ 	imgsensor_hw_init(phw);
+@@ -2487,6 +2538,8 @@ static void imgsensor_remove(struct platform_device *pplatform_device)
+ 	cdev_del(pimgsensor->pcdev);
+ 	unregister_chrdev_region(pimgsensor->dev_no, 1);
+ 
++	if (tran_imgsensor_dev)
++		device_unregister(tran_imgsensor_dev);
+ 	device_destroy(pimgsensor->pclass, pimgsensor->dev_no);
+ 	class_destroy(pimgsensor->pclass);
+ 	imgsensor_proc_exit();

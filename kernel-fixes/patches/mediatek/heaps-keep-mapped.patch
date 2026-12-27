@@ -1,0 +1,257 @@
+From 57a5d73715d35f6212c7a070a2a5015489627cb7 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] dma-buf: heaps: mtk: keep attachments mapped until detach
+
+The core dropped cache_sgt_mapping, which MediaTek importers rely on.
+Restore it inside the heaps so that unmap does not invalidate caches of a
+buffer still in use.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/dma-buf/heaps/mtk_heap_priv.h     | 69 ++++++++++++++++++++---
+ drivers/dma-buf/heaps/mtk_sec_heap_main.c | 35 +++++++++---
+ drivers/dma-buf/heaps/mtk_system_heap.c   | 44 ++++++++++-----
+ 3 files changed, 117 insertions(+), 31 deletions(-)
+
+diff --git a/drivers/dma-buf/heaps/mtk_heap_priv.h b/drivers/dma-buf/heaps/mtk_heap_priv.h
+index c5a335e..e940c6c 100644
+--- a/drivers/dma-buf/heaps/mtk_heap_priv.h
++++ b/drivers/dma-buf/heaps/mtk_heap_priv.h
+@@ -92,8 +92,66 @@ struct dma_heap_attachment {
+ 
+ 	bool uncached;
+ 	u32 ssid;
++
++	/* mapping kept until detach, see heap_map_cached() */
++	struct sg_table *cached_sgt;
++	enum dma_data_direction cached_dir;
+ };
+ 
++/*
++ * The dma-buf core dropped dma_buf_ops.cache_sgt_mapping. MTK importers rely
++ * on it: one attachment is mapped once and stays mapped until it is detached,
++ * so an unmap must not invalidate CPU caches or stop begin/end_cpu_access()
++ * from syncing a buffer the hardware still uses. Keep that behaviour here.
++ * Map and unmap callbacks are called with the reservation lock held.
++ */
++static inline struct sg_table *
++heap_map_cached(struct dma_buf_attachment *attachment,
++		enum dma_data_direction direction,
++		struct sg_table *(*map)(struct dma_buf_attachment *,
++					enum dma_data_direction))
++{
++	struct dma_heap_attachment *a = attachment->priv;
++	struct sg_table *sgt;
++
++	if (a->cached_sgt) {
++		if (a->cached_dir != direction &&
++		    a->cached_dir != DMA_BIDIRECTIONAL)
++			return ERR_PTR(-EBUSY);
++		return a->cached_sgt;
++	}
++
++	sgt = map(attachment, direction);
++	if (!IS_ERR_OR_NULL(sgt)) {
++		a->cached_sgt = sgt;
++		a->cached_dir = direction;
++	}
++	return sgt;
++}
++
++static inline void heap_unmap_cached(struct dma_buf_attachment *attachment,
++				     struct sg_table *table,
++				     enum dma_data_direction direction)
++{
++	/* the mapping is released by heap_release_cached() on detach */
++}
++
++static inline void
++heap_release_cached(struct dma_buf *dmabuf,
++		    struct dma_buf_attachment *attachment,
++		    void (*unmap)(struct dma_buf_attachment *,
++				  struct sg_table *, enum dma_data_direction))
++{
++	struct dma_heap_attachment *a = attachment->priv;
++
++	dma_resv_lock(dmabuf->resv, NULL);
++	if (a->cached_sgt) {
++		unmap(attachment, a->cached_sgt, a->cached_dir);
++		a->cached_sgt = NULL;
++	}
++	dma_resv_unlock(dmabuf->resv);
++}
++
+ struct mtk_heap_dev_info {
+ 	struct device           *dev;
+ 	enum dma_data_direction direction;
+@@ -180,7 +238,6 @@ int dmabuf_trace_mark_write(char *fmt, ...);
+ /* common function */
+ static void __maybe_unused dmabuf_release_check(const struct dma_buf *dmabuf)
+ {
+-	dma_addr_t iova = 0x0;
+ 	const char *device_name = NULL;
+ 	int attach_cnt = 0;
+ 	struct dma_buf_attachment *attach_obj;
+@@ -200,18 +257,12 @@ static void __maybe_unused dmabuf_release_check(const struct dma_buf *dmabuf)
+ 
+ 		/* dump all attachment info */
+ 		list_for_each_entry(attach_obj, &dmabuf->attachments, node) {
+-			iova = (dma_addr_t)0;
+-
+ 			attach_cnt++;
+-			if (attach_obj->sgt && dev_iommu_fwspec_get(attach_obj->dev))
+-				iova = sg_dma_address(attach_obj->sgt->sgl);
+-
+ 			device_name = dev_name(attach_obj->dev);
+ 			dmabuf_dump(NULL,
+-				    "attach[%d]: iova:0x%-12lx attr:%-4lx dir:%-2d dev:%s\n",
+-				    attach_cnt, (unsigned long)iova,
++				    "attach[%d]: attr:%-4lx dev:%s\n",
++				    attach_cnt,
+ 				    attach_obj->dma_map_attrs,
+-				    attach_obj->dir,
+ 				    device_name);
+ 		}
+ 		dmabuf_dump(NULL, "Total %d devices attached\n\n", attach_cnt);
+diff --git a/drivers/dma-buf/heaps/mtk_sec_heap_main.c b/drivers/dma-buf/heaps/mtk_sec_heap_main.c
+index a337c1f..660b82b 100644
+--- a/drivers/dma-buf/heaps/mtk_sec_heap_main.c
++++ b/drivers/dma-buf/heaps/mtk_sec_heap_main.c
+@@ -779,24 +779,43 @@ static int mtk_sec_heap_dma_buf_get_flags(struct dma_buf *dmabuf,
+ 	return 0;
+ }
+ 
++static struct sg_table *
++mtk_sec_heap_region_map_cached(struct dma_buf_attachment *attachment,
++	enum dma_data_direction direction)
++{
++	return heap_map_cached(attachment, direction, mtk_sec_heap_region_map_dma_buf);
++}
++
++static struct sg_table *
++mtk_sec_heap_page_map_cached(struct dma_buf_attachment *attachment,
++	enum dma_data_direction direction)
++{
++	return heap_map_cached(attachment, direction, mtk_sec_heap_page_map_dma_buf);
++}
++
++static void mtk_sec_heap_detach_cached(struct dma_buf *dmabuf,
++				       struct dma_buf_attachment *attachment)
++{
++	heap_release_cached(dmabuf, attachment, mtk_sec_heap_unmap_dma_buf);
++	mtk_sec_heap_detach(dmabuf, attachment);
++}
++
+ const struct dma_buf_ops sec_buf_region_ops = {
+ 	/* one attachment can only map once */
+-	.cache_sgt_mapping = 1,
+ 	.attach = mtk_sec_heap_attach,
+-	.detach = mtk_sec_heap_detach,
+-	.map_dma_buf = mtk_sec_heap_region_map_dma_buf,
+-	.unmap_dma_buf = mtk_sec_heap_unmap_dma_buf,
++	.detach = mtk_sec_heap_detach_cached,
++	.map_dma_buf = mtk_sec_heap_region_map_cached,
++	.unmap_dma_buf = heap_unmap_cached,
+ 	.release = tmem_region_free,
+ 	.get_flags = mtk_sec_heap_dma_buf_get_flags,
+ };
+ 
+ const struct dma_buf_ops sec_buf_page_ops = {
+ 	/* one attachment can only map once */
+-	.cache_sgt_mapping = 1,
+ 	.attach = mtk_sec_heap_attach,
+-	.detach = mtk_sec_heap_detach,
+-	.map_dma_buf = mtk_sec_heap_page_map_dma_buf,
+-	.unmap_dma_buf = mtk_sec_heap_unmap_dma_buf,
++	.detach = mtk_sec_heap_detach_cached,
++	.map_dma_buf = mtk_sec_heap_page_map_cached,
++	.unmap_dma_buf = heap_unmap_cached,
+ 	.release = tmem_page_free,
+ 	.get_flags = mtk_sec_heap_dma_buf_get_flags,
+ };
+diff --git a/drivers/dma-buf/heaps/mtk_system_heap.c b/drivers/dma-buf/heaps/mtk_system_heap.c
+index ee710e1..6ad951d 100644
+--- a/drivers/dma-buf/heaps/mtk_system_heap.c
++++ b/drivers/dma-buf/heaps/mtk_system_heap.c
+@@ -1136,13 +1136,33 @@ static int mtk_mm_heap_dma_buf_end_cpu_access_partial(struct dma_buf *dmabuf,
+ 	return 0;
+ }
+ 
++static struct sg_table *
++mtk_mm_heap_map_cached(struct dma_buf_attachment *attachment,
++	enum dma_data_direction direction)
++{
++	return heap_map_cached(attachment, direction, mtk_mm_heap_map_dma_buf);
++}
++
++static struct sg_table *
++system_heap_map_cached(struct dma_buf_attachment *attachment,
++	enum dma_data_direction direction)
++{
++	return heap_map_cached(attachment, direction, system_heap_map_dma_buf);
++}
++
++static void system_heap_detach_cached(struct dma_buf *dmabuf,
++				      struct dma_buf_attachment *attachment)
++{
++	heap_release_cached(dmabuf, attachment, system_heap_unmap_dma_buf);
++	system_heap_detach(dmabuf, attachment);
++}
++
+ static const struct dma_buf_ops mtk_mm_heap_buf_ops = {
+ 	/* 1 attachment can only map 1 iova */
+-	.cache_sgt_mapping = 1,
+ 	.attach = system_heap_attach,
+-	.detach = system_heap_detach,
+-	.map_dma_buf = mtk_mm_heap_map_dma_buf,
+-	.unmap_dma_buf = system_heap_unmap_dma_buf,
++	.detach = system_heap_detach_cached,
++	.map_dma_buf = mtk_mm_heap_map_cached,
++	.unmap_dma_buf = heap_unmap_cached,
+ 	.begin_cpu_access = system_heap_dma_buf_begin_cpu_access,
+ 	.end_cpu_access = system_heap_dma_buf_end_cpu_access,
+ 	.begin_cpu_access_partial =
+@@ -1157,11 +1177,10 @@ static const struct dma_buf_ops mtk_mm_heap_buf_ops = {
+ 
+ static const struct dma_buf_ops system_heap_buf_ops = {
+ 	/* 1 attachment can only map 1 iova */
+-	.cache_sgt_mapping = 1,
+ 	.attach = system_heap_attach,
+-	.detach = system_heap_detach,
+-	.map_dma_buf = system_heap_map_dma_buf,
+-	.unmap_dma_buf = system_heap_unmap_dma_buf,
++	.detach = system_heap_detach_cached,
++	.map_dma_buf = system_heap_map_cached,
++	.unmap_dma_buf = heap_unmap_cached,
+ 	.begin_cpu_access = system_heap_dma_buf_begin_cpu_access,
+ 	.end_cpu_access = system_heap_dma_buf_end_cpu_access,
+ 	.mmap = system_heap_mmap,
+@@ -1173,11 +1192,10 @@ static const struct dma_buf_ops system_heap_buf_ops = {
+ 
+ static const struct dma_buf_ops mtk_slc_heap_buf_ops = {
+ 	/* 1 attachment can only map 1 iova */
+-	.cache_sgt_mapping = 1,
+ 	.attach = system_heap_attach,
+-	.detach = system_heap_detach,
+-	.map_dma_buf = system_heap_map_dma_buf,
+-	.unmap_dma_buf = system_heap_unmap_dma_buf,
++	.detach = system_heap_detach_cached,
++	.map_dma_buf = system_heap_map_cached,
++	.unmap_dma_buf = heap_unmap_cached,
+ 	.begin_cpu_access = system_heap_dma_buf_begin_cpu_access,
+ 	.end_cpu_access = mtk_slc_dma_buf_end_cpu_access,
+ 	.mmap = system_heap_mmap,
+@@ -1441,12 +1459,10 @@ static long mtk_get_pool_size(struct dma_heap *heap)
+ 
+ static const struct dma_heap_ops system_heap_ops = {
+ 	.allocate = system_heap_allocate,
+-	.get_pool_size = mtk_get_pool_size,
+ };
+ 
+ static const struct dma_heap_ops mtk_mm_heap_ops = {
+ 	.allocate = mtk_mm_heap_allocate,
+-	.get_pool_size = mtk_get_pool_size,
+ };
+ 
+ static const struct dma_heap_ops mtk_slc_heap_ops = {

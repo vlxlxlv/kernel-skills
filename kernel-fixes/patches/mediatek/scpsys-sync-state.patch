@@ -1,0 +1,31 @@
+From fc22ea8d419f62fa043c7601d314d454e6dcff24 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] soc: mediatek: scpsys: let unused power domains turn off
+
+genpd keeps domains on until sync_state(), which never runs here. The ISP
+kept stale state between sessions and the rear camera stalled.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/soc/mediatek/mtk-scpsys.c | 7 +++++++
+ 1 file changed, 7 insertions(+)
+
+diff --git a/drivers/soc/mediatek/mtk-scpsys.c b/drivers/soc/mediatek/mtk-scpsys.c
+index 60d396c..aad92b1 100644
+--- a/drivers/soc/mediatek/mtk-scpsys.c
++++ b/drivers/soc/mediatek/mtk-scpsys.c
+@@ -1915,6 +1915,13 @@ struct scp *init_scp(struct platform_device *pdev,
+ 			genpd->power_on = scpsys_power_on;
+ 		}
+ 
++		/*
++		 * Every domain is powered on at registration. Don't let genpd
++		 * hold them on until ->sync_state(): some DT consumers never
++		 * probe, so the domains would never power off and blocks such
++		 * as the camera ISP would keep stale state between uses.
++		 */
++		genpd->flags |= GENPD_FLAG_NO_STAY_ON | GENPD_FLAG_NO_SYNC_STATE;
+ 		if (MTK_SCPD_CAPS(scpd, MTK_SCPD_ACTIVE_WAKEUP))
+ 			genpd->flags |= GENPD_FLAG_ACTIVE_WAKEUP;
+ 		if (MTK_SCPD_CAPS(scpd, MTK_SCPD_ALWAYS_ON))

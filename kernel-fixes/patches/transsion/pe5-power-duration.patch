@@ -1,0 +1,273 @@
+From 3e2c5e83cd25058dd658cb6c743a025fd0e98b12 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 19:45:59 +0700
+Subject: [PATCH] power: supply: mtk_pe5: reduce the power when the adapter
+ time is over
+
+Adapters allow their full power for a limited time only. We stopped fast
+charging at that point and fell back to 5 V. Continue with 70% of the
+rated power, like the stock driver does.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/power/supply/mtk_pe5.c         | 38 +++++++++++++---
+ drivers/power/supply/mtk_pe5.h         |  1 +
+ drivers/power/supply/mtk_rfc_adapter.c | 60 +-------------------------
+ 3 files changed, 34 insertions(+), 65 deletions(-)
+
+diff --git a/drivers/power/supply/mtk_pe5.c b/drivers/power/supply/mtk_pe5.c
+index 7b5f335..e26a8fb 100644
+--- a/drivers/power/supply/mtk_pe5.c
++++ b/drivers/power/supply/mtk_pe5.c
+@@ -44,6 +44,7 @@ int pe50_get_log_level(void)
+ #define PE50_VBATOVP_RATIO	110
+ #define PE50_IBATOCP_RATIO	110
+ #define PE50_ITAOCP_RATIO	110
++#define PE50_EXPIRED_PWR_RATIO	70
+ #define PE50_IBUSUCPF_RECHECK		250	/* mA */
+ #define PE50_VBUS_CALI_THRESHOLD	150	/* mV */
+ #define PE50_CV_LOWER_BOUND_GAP		50	/* mV (stock 5.10: 0x32) */
+@@ -376,7 +377,9 @@ static u32 pe50_get_ita_pwr_lmt_by_vta(struct pe50_algo_info *info, u32 vta)
+ 	if (!auth_data->pwr_lmt)
+ 		return data->ita_lmt;
+ 
+-	ita_pwr_lmt = precise_div(auth_data->pdp * 1000000, vta);
++	ita_pwr_lmt = precise_div(auth_data->pdp * 10000 *
++				  (data->pwr_duration_expired ?
++				   PE50_EXPIRED_PWR_RATIO : 100), vta);
+ 	/* Round to nearest level */
+ 	if (auth_data->support_cc) {
+ 		ita_pwr_lmt /= auth_data->ita_step;
+@@ -1320,6 +1323,7 @@ static inline void pe50_init_algo_data(struct pe50_algo_info *info)
+ 	data->notify = 0;
+ 	mutex_unlock(&data->notify_lock);
+ 	data->stime = ktime_get_boottime();
++	data->pwr_duration_expired = false;
+ }
+ 
+ static int pe50_earily_restart(struct pe50_algo_info *info)
+@@ -3000,12 +3004,6 @@ static bool pe50_check_charging_time(struct pe50_algo_info *info,
+ 	etime = ktime_get_boottime();
+ 	time_diff = ktime_sub(etime, data->stime);
+ 	dtime = ktime_to_timespec64(time_diff);
+-	/* RFC also enforces its original attachment deadline in the adapter. */
+-	if (data->ta_auth_data.max_power_duration &&
+-	    dtime.tv_sec >= data->ta_auth_data.max_power_duration) {
+-		PE50_INFO("TA power duration expired\n");
+-		return false;
+-	}
+ 	if (dtime.tv_sec >= desc->chg_time_max) {
+ 		PE50_ERR("PE5.0 algo timeout(%d, %d)\n", (int)dtime.tv_sec,
+ 			 desc->chg_time_max);
+@@ -3014,6 +3012,31 @@ static bool pe50_check_charging_time(struct pe50_algo_info *info,
+ 	return true;
+ }
+ 
++/*
++ * The adapter only allows its full power for a limited time. Like the stock
++ * driver, continue with reduced power afterwards instead of stopping.
++ */
++static bool pe50_check_power_duration(struct pe50_algo_info *info,
++				      struct pe50_stop_info *sinfo)
++{
++	struct pe50_algo_data *data = info->data;
++	u32 duration = data->ta_auth_data.max_power_duration;
++	s64 elapsed;
++
++	if (!duration || data->pwr_duration_expired)
++		return true;
++	elapsed = ktime_divns(ktime_sub(ktime_get_boottime(), data->stime),
++			      NSEC_PER_SEC);
++	if (elapsed <= duration)
++		return true;
++	data->pwr_duration_expired = true;
++	data->ita_pwr_lmt = pe50_get_ita_pwr_lmt_by_vta(info,
++							data->vta_setting);
++	PE50_INFO("TA power duration %us expired, ita_pwr_lmt = %d\n",
++		  duration, data->ita_pwr_lmt);
++	return true;
++}
++
+ /*
+  * Check EOC of pe5.0 algorithm
+  * return false if EOC otherwise return true
+@@ -3496,6 +3519,7 @@ struct pe50_safety_check_fn_desc {
+ 
+ static struct pe50_safety_check_fn_desc fn_descs[] = {
+ 	{pe50_check_charging_time, true},
++	{pe50_check_power_duration, true},
+ 	{pe50_check_ta_status, true},
+ 	{pe50_check_ta_ibusocp, true},
+ 	{pe50_check_dvchg_vbusovp, true},
+diff --git a/drivers/power/supply/mtk_pe5.h b/drivers/power/supply/mtk_pe5.h
+index 5844fc9..b5e78d0 100644
+--- a/drivers/power/supply/mtk_pe5.h
++++ b/drivers/power/supply/mtk_pe5.h
+@@ -168,6 +168,7 @@ struct pe50_algo_data {
+ 	u32 r_total;
+ 	u32 ita_lmt;
+ 	u32 ita_pwr_lmt;
++	bool pwr_duration_expired;
+ 	u32 cv_lower_bound;
+ 	u32 err_retry_cnt;
+ 	u32 zcv;
+diff --git a/drivers/power/supply/mtk_rfc_adapter.c b/drivers/power/supply/mtk_rfc_adapter.c
+index c5e33a0..f2b6ad0 100644
+--- a/drivers/power/supply/mtk_rfc_adapter.c
++++ b/drivers/power/supply/mtk_rfc_adapter.c
+@@ -9,7 +9,6 @@
+ #include <linux/atomic.h>
+ #include <linux/delay.h>
+ #include <linux/i2c.h>
+-#include <linux/jiffies.h>
+ #include <linux/module.h>
+ #include <linux/of.h>
+ #include <linux/phy/phy.h>
+@@ -51,21 +50,15 @@ struct mtk_rfc {
+ 	struct notifier_block tcp_nb;
+ 	struct notifier_block psy_nb;
+ 	struct work_struct detach_work;
+-	struct delayed_work limit_work;
+ 	/* Serializes complete operations, including write/readback and handshake. */
+ 	struct mutex lock;
+ 	atomic_t generation;
+-	atomic_t cable_generation;
+ 	unsigned int session_generation;
+-	unsigned int budget_generation;
+ 	bool suspended;
+ 	bool stopping;
+ 	bool routed;
+ 	bool authenticated;
+ 	bool charging;
+-	bool budget_started;
+-	bool exhausted;
+-	unsigned long deadline;
+ 	u32 vmin, vmax, imin, imax;
+ 	u32 watts, duration;
+ 	u32 vstep, istep, igap, igap_cv;
+@@ -138,8 +131,6 @@ static int rfc_ready(struct mtk_rfc *rfc)
+ 		return ret;
+ 	if (!rfc->authenticated)
+ 		return -EACCES;
+-	if (rfc->exhausted || time_after_eq(jiffies, rfc->deadline))
+-		return -ETIME;
+ 	return 0;
+ }
+ 
+@@ -296,7 +287,6 @@ static int rfc_release(struct mtk_rfc *rfc)
+ 
+ 	rfc->authenticated = false;
+ 	rfc->charging = false;
+-	cancel_delayed_work(&rfc->limit_work);
+ 	if (!rfc->routed)
+ 		return 0;
+ 	/* i2c_trans(false) is only valid paired with true in rfc_transfer. */
+@@ -436,16 +426,6 @@ static int rfc_authentication(struct adapter_device *adapter,
+ 	if (ret)
+ 		goto out;
+ 	rfc->session_generation = atomic_read(&rfc->generation);
+-	if (rfc->budget_generation != atomic_read(&rfc->cable_generation)) {
+-		rfc->budget_generation = atomic_read(&rfc->cable_generation);
+-		rfc->budget_started = false;
+-		rfc->exhausted = false;
+-	}
+-	if (rfc->exhausted || (rfc->budget_started &&
+-			      time_after_eq(jiffies, rfc->deadline))) {
+-		ret = -ETIME;
+-		goto out;
+-	}
+ 	ret = rfc_handshake(rfc);
+ 	if (ret)
+ 		goto fail;
+@@ -483,13 +463,7 @@ static int rfc_authentication(struct adapter_device *adapter,
+ 	if (ret)
+ 		goto fail;
+ 	rfc->authenticated = true;
+-	if (!rfc->budget_started) {
+-		rfc->deadline = jiffies + msecs_to_jiffies(rfc->duration * 1000);
+-		rfc->budget_started = true;
+-	}
+ 	rfc_auth_data(rfc, data);
+-	mod_delayed_work(system_wq, &rfc->limit_work,
+-			 time_after(rfc->deadline, jiffies) ? rfc->deadline - jiffies : 1);
+ 	dev_info(&rfc->client->dev,
+ 		 "RFC %.8s: %u-%u mV, %u-%u mA, %u W, %u s\n",
+ 		 manufacturer, rfc->vmin, rfc->vmax,
+@@ -517,12 +491,9 @@ static int rfc_end(struct mtk_rfc *rfc, int ret)
+ 	 * Match stock 5.10 rfc_ta/pca_rfc_ta: do not tear down the RFC route
+ 	 * on transient I2C/CRC errors (-ENXIO, -EIO, -EBADMSG, etc.), which
+ 	 * would drop DP/DM to Hi-Z and kick the charger back to 5V.
+-	 * Only release on disconnect, shutdown, suspend, or power-budget expiry.
++	 * Only release on disconnect, shutdown, or suspend.
+ 	 */
+-	if (ret == -ENOTCONN || ret == -ESHUTDOWN || ret == -EHOSTDOWN ||
+-	    ret == -ETIME) {
+-		if (ret == -ETIME)
+-			rfc->exhausted = true;
++	if (ret == -ENOTCONN || ret == -ESHUTDOWN || ret == -EHOSTDOWN) {
+ 		if (rfc->authenticated && !rfc_connected(rfc))
+ 			rfc_reset(rfc);
+ 		rfc_release(rfc);
+@@ -681,27 +652,6 @@ static void rfc_detach_work(struct work_struct *work)
+ 		srcu_notifier_call_chain(&rfc->adapter->evt_nh, TA_DETACH, NULL);
+ }
+ 
+-static void rfc_limit_work(struct work_struct *work)
+-{
+-	struct mtk_rfc *rfc = container_of(to_delayed_work(work),
+-					   struct mtk_rfc, limit_work);
+-	bool notify = false;
+-
+-	mutex_lock(&rfc->lock);
+-	__pm_stay_awake(rfc->ws);
+-	if (rfc->authenticated && time_after_eq(jiffies, rfc->deadline)) {
+-		rfc->exhausted = true;
+-		notify = true;
+-		if (!rfc_connected(rfc))
+-			rfc_reset(rfc);
+-		rfc_release(rfc);
+-	}
+-	__pm_relax(rfc->ws);
+-	mutex_unlock(&rfc->lock);
+-	if (notify)
+-		srcu_notifier_call_chain(&rfc->adapter->evt_nh, TA_DETACH, NULL);
+-}
+-
+ static void rfc_invalidate(struct mtk_rfc *rfc)
+ {
+ 	atomic_inc(&rfc->generation);
+@@ -715,8 +665,6 @@ static int rfc_tcp_notify(struct notifier_block *nb, unsigned long event, void *
+ 
+ 	switch (event) {
+ 	case TCP_NOTIFY_TYPEC_STATE:
+-		if (notify->typec_state.new_state == TYPEC_UNATTACHED)
+-			atomic_inc(&rfc->cable_generation);
+ 		rfc_invalidate(rfc);
+ 		break;
+ 	case TCP_NOTIFY_PD_STATE:
+@@ -838,9 +786,7 @@ static int rfc_probe(struct i2c_client *client)
+ 	rfc->client = client;
+ 	mutex_init(&rfc->lock);
+ 	atomic_set(&rfc->generation, 0);
+-	atomic_set(&rfc->cable_generation, 0);
+ 	INIT_WORK(&rfc->detach_work, rfc_detach_work);
+-	INIT_DELAYED_WORK(&rfc->limit_work, rfc_limit_work);
+ 	i2c_set_clientdata(client, rfc);
+ 	ret = rfc_parse_dt(rfc, &name);
+ 	if (ret)
+@@ -898,7 +844,6 @@ static int rfc_probe(struct i2c_client *client)
+ 	__pm_relax(rfc->ws);
+ 	mutex_unlock(&rfc->lock);
+ 	cancel_work_sync(&rfc->detach_work);
+-	cancel_delayed_work_sync(&rfc->limit_work);
+ 	adapter_device_unregister(rfc->adapter);
+ unregister_ws:
+ 	wakeup_source_unregister(rfc->ws);
+@@ -929,7 +874,6 @@ static void rfc_remove(struct i2c_client *client)
+ 	power_supply_unreg_notifier(&rfc->psy_nb);
+ 	unregister_tcp_dev_notifier(rfc->tcpc, &rfc->tcp_nb, TCP_NOTIFY_TYPE_ALL);
+ 	cancel_work_sync(&rfc->detach_work);
+-	cancel_delayed_work_sync(&rfc->limit_work);
+ 	adapter_device_unregister(rfc->adapter);
+ 	wakeup_source_unregister(rfc->ws);
+ 	rfc_put_dependencies(rfc);

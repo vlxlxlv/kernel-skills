@@ -1,0 +1,51 @@
+From b04ff35de179f9f57a6c2a8d5a1fa2e380abae0d Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 19:45:59 +0700
+Subject: [PATCH] media: mediatek: vcodec_legacy: add the frame sizes for HEVC
+
+The format list offers HEVC next to the private H265 fourcc, but the frame
+sizes did not. They carry the profile and level, so the HEVC decoder had
+none and applications fell back to the software decoder.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ .../vcodec_legacy/mtk-vcodec/mtk_vcodec_dec.c | 19 +++++++++++++++++++
+ 1 file changed, 19 insertions(+)
+
+diff --git a/drivers/media/platform/vcodec_legacy/mtk-vcodec/mtk_vcodec_dec.c b/drivers/media/platform/vcodec_legacy/mtk-vcodec/mtk_vcodec_dec.c
+index 5c4d3f0..844bdf8 100644
+--- a/drivers/media/platform/vcodec_legacy/mtk-vcodec/mtk_vcodec_dec.c
++++ b/drivers/media/platform/vcodec_legacy/mtk-vcodec/mtk_vcodec_dec.c
+@@ -340,6 +340,24 @@ static void get_supported_format(struct mtk_vcodec_ctx *ctx)
+ 	}
+ }
+ 
++/* The frame sizes also carry the profile and level, see add_hevc_format(). */
++static void add_hevc_framesize(void)
++{
++	unsigned int i, src = MTK_MAX_DEC_CODECS_SUPPORT;
++
++	for (i = 0; i < MTK_MAX_DEC_CODECS_SUPPORT; i++) {
++		if (mtk_vdec_framesizes[i].fourcc == V4L2_PIX_FMT_H265) {
++			src = i;
++		} else if (mtk_vdec_framesizes[i].fourcc == 0) {
++			if (src < MTK_MAX_DEC_CODECS_SUPPORT) {
++				mtk_vdec_framesizes[i] = mtk_vdec_framesizes[src];
++				mtk_vdec_framesizes[i].fourcc = V4L2_PIX_FMT_HEVC;
++			}
++			break;
++		}
++	}
++}
++
+ static void get_supported_framesizes(struct mtk_vcodec_ctx *ctx)
+ {
+ 	unsigned int i;
+@@ -351,6 +369,7 @@ static void get_supported_framesizes(struct mtk_vcodec_ctx *ctx)
+ 				ctx->id);
+ 			return;
+ 		}
++		add_hevc_framesize();
+ 
+ 		for (i = 0; i < MTK_MAX_DEC_CODECS_SUPPORT; i++) {
+ 			if (mtk_vdec_framesizes[i].fourcc != 0) {

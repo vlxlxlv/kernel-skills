@@ -1,0 +1,67 @@
+From 876cfc12cc472afa824e02b23d370b4a939f5fce Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 17:43:27 +0700
+Subject: [PATCH] connectivity: wlan: ignore deauth frames sent to other
+ addresses
+
+The address check skipped every group address, so a deauth that the AP sent
+to an unknown station dropped our connection. Only accept our own address
+and broadcast, and check disassoc frames too.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ connectivity/wlan/core/gen4m/mgmt/saa_fsm.c | 27 ++++++++++++++++++---
+ 1 file changed, 23 insertions(+), 4 deletions(-)
+
+diff --git a/connectivity/wlan/core/gen4m/mgmt/saa_fsm.c b/connectivity/wlan/core/gen4m/mgmt/saa_fsm.c
+index f3f7983..1a07c2f 100644
+--- a/connectivity/wlan/core/gen4m/mgmt/saa_fsm.c
++++ b/connectivity/wlan/core/gen4m/mgmt/saa_fsm.c
+@@ -1460,6 +1460,19 @@ uint32_t saaFsmStaState2HandleRxDeauth(struct ADAPTER *prAdapter,
+ 	return WLAN_STATUS_SUCCESS;
+ }
+ 
++/*
++ * The hardware also passes frames for other group addresses. The AP may send
++ * one to an unknown station, so only accept our own address and broadcast.
++ */
++static u_int8_t saaIsFrameForUs(struct BSS_INFO *prBssInfo,
++				const uint8_t *pucDestAddr)
++{
++	static const uint8_t aucBcAddr[] = BC_MAC_ADDR;
++
++	return EQUAL_MAC_ADDR(prBssInfo->aucOwnMacAddr, pucDestAddr) ||
++	       EQUAL_MAC_ADDR(aucBcAddr, pucDestAddr);
++}
++
+ /*----------------------------------------------------------------------------*/
+ /*!
+  * @brief This function will check the incoming Deauth Frame.
+@@ -1537,10 +1550,8 @@ uint32_t saaFsmRunEventRxDeauth(struct ADAPTER *prAdapter,
+ 
+ 		if ((UNEQUAL_MAC_ADDR(prStaRec->aucMacAddr,
+ 			prDeauthFrame->aucSrcAddr)) ||
+-		    (prAisBssInfo && IS_UCAST_MAC_ADDR(
+-			prDeauthFrame->aucDestAddr) &&
+-		     UNEQUAL_MAC_ADDR(prAisBssInfo->aucOwnMacAddr,
+-			prDeauthFrame->aucDestAddr))) {
++		    !saaIsFrameForUs(prAisBssInfo,
++			prDeauthFrame->aucDestAddr)) {
+ 			DBGLOG(SAA, WARN,
+ 				"Received a Deauth SA[" MACSTR
+ 				"] DA[" MACSTR "] unmatch Peer[" MACSTR
+@@ -1899,6 +1910,14 @@ uint32_t saaFsmRunEventRxDisassoc(struct ADAPTER *prAdapter,
+ 			goto exit;
+ 		}
+ 
++		if (!prAisBssInfo || !saaIsFrameForUs(prAisBssInfo,
++			prDisassocFrame->aucDestAddr)) {
++			DBGLOG(SAA, WARN,
++				"Received a DisAssoc for DA[" MACSTR "]\n",
++				MAC2STR(prDisassocFrame->aucDestAddr));
++			goto exit;
++		}
++
+ 		if (prStaRec->ucStaState > STA_STATE_1) {
+ #if (CFG_SUPPORT_CONN_LOG == 1)
+ 			connLogRxDeassoc(prAdapter,

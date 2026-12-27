@@ -1,0 +1,125 @@
+From 9fe583c1448cddff1def166d8b364bdf9f194b6f Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 04:14:40 +0700
+Subject: [PATCH] ASoC: mediatek: mt6789: expose the amplifier scenes
+
+The audio HAL selects a profile by name. Provide the item order of the
+factory driver instead of an on/off switch.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ sound/soc/mediatek/common/mtk-sp-spk-amp.c | 23 +++++++++++++
+ sound/soc/mediatek/common/mtk-sp-spk-amp.h |  1 +
+ sound/soc/mediatek/mt6789/mt6789-mt6366.c  | 38 +++++++++++++++++++---
+ 3 files changed, 58 insertions(+), 4 deletions(-)
+
+diff --git a/sound/soc/mediatek/common/mtk-sp-spk-amp.c b/sound/soc/mediatek/common/mtk-sp-spk-amp.c
+index b77b873..c9f8ad3 100644
+--- a/sound/soc/mediatek/common/mtk-sp-spk-amp.c
++++ b/sound/soc/mediatek/common/mtk-sp-spk-amp.c
+@@ -436,6 +436,29 @@ int mtk_spk_set_ext_pa(bool enable)
+ }
+ EXPORT_SYMBOL(mtk_spk_set_ext_pa);
+ 
++/*
++ * Pick a profile for each amplifier. The scene sticks until the speaker path
++ * powers down, so mtk_spk_set_ext_pa(true) does not put "Music" back.
++ */
++int mtk_spk_set_ext_pa_scene(char *prof0, char *prof1)
++{
++	int r0, r1;
++
++	mutex_lock(&g_ext_pa_lock);
++	if (!g_ext_pa_set_profile) {
++		mutex_unlock(&g_ext_pa_lock);
++		return 0;
++	}
++
++	r0 = g_ext_pa_set_profile(0, prof0);
++	r1 = g_ext_pa_set_profile(1, prof1);
++	g_ext_pa_state = strcmp(prof0, "Off") || strcmp(prof1, "Off");
++	mutex_unlock(&g_ext_pa_lock);
++	pr_info("%s: %s/%s r0=%d r1=%d\n", __func__, prof0, prof1, r0, r1);
++	return r0 ? r0 : r1;
++}
++EXPORT_SYMBOL(mtk_spk_set_ext_pa_scene);
++
+ static const struct i2c_device_id mtk_spk_i2c_id[] = {
+ 	{ "speaker_amp", 0},
+ 	{}
+diff --git a/sound/soc/mediatek/common/mtk-sp-spk-amp.h b/sound/soc/mediatek/common/mtk-sp-spk-amp.h
+index 00c1652..5d5336a 100644
+--- a/sound/soc/mediatek/common/mtk-sp-spk-amp.h
++++ b/sound/soc/mediatek/common/mtk-sp-spk-amp.h
+@@ -128,5 +128,6 @@ int mtk_spk_recv_ipi_buf_from_dsp(int8_t *buffer,
+ 				  uint32_t *buf_len);
+ void mtk_spk_register_ext_pa(int (*set_profile)(int dev_idx, char *profile));
+ int mtk_spk_set_ext_pa(bool enable);
++int mtk_spk_set_ext_pa_scene(char *prof0, char *prof1);
+ #endif
+ 
+diff --git a/sound/soc/mediatek/mt6789/mt6789-mt6366.c b/sound/soc/mediatek/mt6789/mt6789-mt6366.c
+index 8a938aa..0b1f8b8 100644
+--- a/sound/soc/mediatek/mt6789/mt6789-mt6366.c
++++ b/sound/soc/mediatek/mt6789/mt6789-mt6366.c
+@@ -121,18 +121,48 @@ static const char *const tran_on_off_str[] = { "Off", "On" };
+ static const struct soc_enum tran_on_off_enum =
+ 	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(tran_on_off_str), tran_on_off_str);
+ 
++/* Item order and profile names follow the factory driver; the HAL relies on them */
++static const char *const tran_aw87xxx_scene_str[] = {
++	"Off", "On", "SpeakerUp", "SpeakerDown", "FM", "Vocie", "Voip",
++	"Ringtone", "Receiver", "Bypass", "SpeakerUpNoPass",
++	"SpeakerDownNoPass",
++};
++static char *const tran_aw87xxx_scene[][2] = {
++	{ "Off", "Off" },
++	{ "Music", "Music" },
++	{ "Top_Left_Bypass", "Off" },
++	{ "Off", "Bot_Right_Bypass" },
++	{ "Low_pwr", "Low_pwr" },
++	{ "Voice", "Voice" },
++	{ "Voip", "Voip" },
++	{ "Ring", "Ring" },
++	{ "Receiver", "Off" },
++	{ "MMI_Bypass", "MMI_Bypass" },
++	{ "Top_Left", "Off" },
++	{ "Off", "Bot_Right" },
++};
++static const struct soc_enum tran_aw87xxx_scene_enum =
++	SOC_ENUM_SINGLE_EXT(ARRAY_SIZE(tran_aw87xxx_scene_str),
++			    tran_aw87xxx_scene_str);
++
+ static int tran_aw87xxx_sw_get(struct snd_kcontrol *kcontrol,
+ 			       struct snd_ctl_elem_value *ucontrol)
+ {
+-	ucontrol->value.integer.value[0] = g_tran_aw87xxx_sw;
++	ucontrol->value.enumerated.item[0] = g_tran_aw87xxx_sw;
+ 	return 0;
+ }
+ 
+ static int tran_aw87xxx_sw_put(struct snd_kcontrol *kcontrol,
+ 			       struct snd_ctl_elem_value *ucontrol)
+ {
+-	g_tran_aw87xxx_sw = ucontrol->value.integer.value[0] ? 1 : 0;
+-	mtk_spk_set_ext_pa(g_tran_aw87xxx_sw != 0);
++	unsigned int scene = ucontrol->value.enumerated.item[0];
++
++	if (scene >= ARRAY_SIZE(tran_aw87xxx_scene))
++		return -EINVAL;
++
++	g_tran_aw87xxx_sw = scene;
++	mtk_spk_set_ext_pa_scene(tran_aw87xxx_scene[scene][0],
++				 tran_aw87xxx_scene[scene][1]);
+ 	return 0;
+ }
+ 
+@@ -152,7 +182,7 @@ static int tran_2n1_sw_put(struct snd_kcontrol *kcontrol,
+ 
+ static const struct snd_kcontrol_new mt6789_mt6366_controls[] = {
+ 	SOC_DAPM_PIN_SWITCH(EXT_SPK_AMP_W_NAME),
+-	SOC_ENUM_EXT("Tran_Aw87xxx_Speaker_Switch", tran_on_off_enum,
++	SOC_ENUM_EXT("Tran_Aw87xxx_Speaker_Switch", tran_aw87xxx_scene_enum,
+ 		     tran_aw87xxx_sw_get, tran_aw87xxx_sw_put),
+ 	SOC_ENUM_EXT("Tran_2N1_Speaker_Switch", tran_on_off_enum,
+ 		     tran_2n1_sw_get, tran_2n1_sw_put),
