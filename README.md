@@ -1,8 +1,8 @@
 # Android kernel skills
 
-Skills for AI agents that port, test and repair Android kernels. They come from a
-real port: Linux 6.18 on a MediaTek/Transsion phone (MT6877) whose vendor image
-was made for 4.19. An agent reads the skill that fits and follows its steps, also
+Skills for AI agents that port, test and repair Android kernels. They come from two
+real ports of Linux 6.18 to MediaTek/Transsion phones: MT6877 with a vendor image for
+4.19, and MT6789 with GKI modules and vendor blobs for 5.10. An agent reads the skill that fits and follows its steps, also
 for other devices.
 
 ## What is the goal?
@@ -50,6 +50,8 @@ flowchart TD
 | build errors on 6.x | [Vendor code on Linux 6.18](kernel-fixes/references/linux-6.18.md) |
 | a MediaTek phone with a bug | [MediaTek recipes](kernel-fixes/references/mediatek.md) |
 | an Infinix, Tecno or itel phone | [Transsion recipes](kernel-fixes/references/transsion.md) |
+| apps that close, no VoLTE, slow blur | [When the kernel is not the cause](kernel-fixes/references/rom-side.md) |
+| a new LTS release or compiler | [Update a port](kernel-bringup/references/updating.md) |
 | a log from a tester | [kernel-log-debugging](kernel-log-debugging/SKILL.md) |
 
 A quick look at any kernel tree:
