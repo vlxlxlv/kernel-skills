@@ -1,0 +1,168 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 19:01:51 +0700
+Subject: [PATCH] cgroup: Add the legacy schedtune controller
+
+The stock ROM of the X6815C/X6815D sorts its tasks into /dev/stune.
+libprocessgroup derives the scheduling policy of a task from its group
+there. Without the controller it takes the group of the cpu controller,
+which has names that are no policy, and returns an error. The CPU booster
+of XOS does not expect that, it takes system_server down and Android
+restarts:
+
+  FATAL EXCEPTION IN SYSTEM PROCESS: TranCPUBoosterThread
+  java.lang.RuntimeException: Unknown error
+    at android.os.Process.getProcessGroup(Native Method)
+    at com.transsion.hubcore.cpubooster.feature.TranCpuBoosterMgr
+       .resetScene6(TranCpuBoosterMgr.java:306)
+
+Provide the hierarchy with its two files. The values have no effect,
+boosting is done with uclamp since v5.4.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ include/linux/cgroup_subsys.h |  4 ++
+ init/Kconfig                  |  9 ++++
+ kernel/cgroup/Makefile        |  1 +
+ kernel/cgroup/schedtune.c     | 88 +++++++++++++++++++++++++++++++++++
+ 4 files changed, 102 insertions(+)
+ create mode 100644 kernel/cgroup/schedtune.c
+
+diff --git a/include/linux/cgroup_subsys.h b/include/linux/cgroup_subsys.h
+index 3fd0bcbf3080..b8a1d3021c8c 100644
+--- a/include/linux/cgroup_subsys.h
++++ b/include/linux/cgroup_subsys.h
+@@ -21,6 +21,10 @@ SUBSYS(cpu)
+ SUBSYS(cpuacct)
+ #endif
+ 
++#if IS_ENABLED(CONFIG_CGROUP_SCHEDTUNE)
++SUBSYS(schedtune)
++#endif
++
+ #if IS_ENABLED(CONFIG_BLK_CGROUP)
+ SUBSYS(io)
+ #endif
+diff --git a/init/Kconfig b/init/Kconfig
+index 1a176d11d5c1..c394275dbff2 100644
+--- a/init/Kconfig
++++ b/init/Kconfig
+@@ -1329,6 +1329,15 @@ config CGROUP_BPF
+ 	  BPF_CGROUP_INET_INGRESS will be executed on the ingress path of
+ 	  inet sockets.
+ 
++config CGROUP_SCHEDTUNE
++	bool "Legacy schedtune controller"
++	help
++	  Provides the schedtune hierarchy of the Android kernels before v5.4
++	  for vendor images that sort their tasks into it. The values are kept,
++	  but they have no effect on the scheduler.
++
++	  If in doubt, say N.
++
+ config CGROUP_MISC
+ 	bool "Misc resource controller"
+ 	default n
+diff --git a/kernel/cgroup/Makefile b/kernel/cgroup/Makefile
+index ede31601a363..b28dba1812e0 100644
+--- a/kernel/cgroup/Makefile
++++ b/kernel/cgroup/Makefile
+@@ -9,3 +9,4 @@ obj-$(CONFIG_CPUSETS_V1) += cpuset-v1.o
+ obj-$(CONFIG_CGROUP_MISC) += misc.o
+ obj-$(CONFIG_CGROUP_DMEM) += dmem.o
+ obj-$(CONFIG_CGROUP_DEBUG) += debug.o
++obj-$(CONFIG_CGROUP_SCHEDTUNE) += schedtune.o
+diff --git a/kernel/cgroup/schedtune.c b/kernel/cgroup/schedtune.c
+new file mode 100644
+index 000000000000..f585e2af8479
+--- /dev/null
++++ b/kernel/cgroup/schedtune.c
+@@ -0,0 +1,88 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Legacy schedtune cgroup controller
++ *
++ * Android moved from schedtune to uclamp with v5.4. Vendor images for older
++ * kernels still sort their tasks into the groups below /dev/stune, and derive
++ * the scheduling policy of a task from its group. Provide the hierarchy and
++ * keep the values. They have no effect on the scheduler, uclamp does that.
++ */
++
++#include <linux/cgroup.h>
++#include <linux/slab.h>
++
++struct schedtune {
++	struct cgroup_subsys_state css;
++	s64 boost;
++	u64 prefer_idle;
++};
++
++static struct schedtune *css_st(struct cgroup_subsys_state *css)
++{
++	return container_of(css, struct schedtune, css);
++}
++
++static s64 boost_read(struct cgroup_subsys_state *css, struct cftype *cft)
++{
++	return READ_ONCE(css_st(css)->boost);
++}
++
++static int boost_write(struct cgroup_subsys_state *css, struct cftype *cft,
++		       s64 boost)
++{
++	if (boost < -100 || boost > 100)
++		return -EINVAL;
++
++	WRITE_ONCE(css_st(css)->boost, boost);
++	return 0;
++}
++
++static u64 prefer_idle_read(struct cgroup_subsys_state *css,
++			    struct cftype *cft)
++{
++	return READ_ONCE(css_st(css)->prefer_idle);
++}
++
++static int prefer_idle_write(struct cgroup_subsys_state *css,
++			     struct cftype *cft, u64 prefer_idle)
++{
++	WRITE_ONCE(css_st(css)->prefer_idle, !!prefer_idle);
++	return 0;
++}
++
++static struct cftype schedtune_files[] = {
++	{
++		.name = "boost",
++		.read_s64 = boost_read,
++		.write_s64 = boost_write,
++	},
++	{
++		.name = "prefer_idle",
++		.read_u64 = prefer_idle_read,
++		.write_u64 = prefer_idle_write,
++	},
++	{ }	/* terminate */
++};
++
++static struct cgroup_subsys_state *
++schedtune_css_alloc(struct cgroup_subsys_state *parent_css)
++{
++	struct schedtune *st;
++
++	st = kzalloc(sizeof(*st), GFP_KERNEL);
++	if (!st)
++		return ERR_PTR(-ENOMEM);
++
++	return &st->css;
++}
++
++static void schedtune_css_free(struct cgroup_subsys_state *css)
++{
++	kfree(css_st(css));
++}
++
++struct cgroup_subsys schedtune_cgrp_subsys = {
++	.css_alloc	= schedtune_css_alloc,
++	.css_free	= schedtune_css_free,
++	.legacy_cftypes	= schedtune_files,
++};

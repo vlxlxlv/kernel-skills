@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 14:32:53 +0700
+Subject: [PATCH] misc: mediatek: flashlight: List the AW3644 channels
+
+The core registers a flashlight driver only for the channels listed under
+its name. The AW3644 is not in the list, so the driver of the h777 probes
+but no flashlight device exists and the torch stays dark.
+
+Add both channels with the numbers the 4.19 kernel uses.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/misc/mediatek/flashlight/flashlight-device.c | 6 ++++++
+ 1 file changed, 6 insertions(+)
+
+diff --git a/drivers/misc/mediatek/flashlight/flashlight-device.c b/drivers/misc/mediatek/flashlight/flashlight-device.c
+index d554cb800218..63ef3b9c9c4c 100644
+--- a/drivers/misc/mediatek/flashlight/flashlight-device.c
++++ b/drivers/misc/mediatek/flashlight/flashlight-device.c
+@@ -87,6 +87,12 @@ const struct flashlight_device_id flashlight_id[] = {
+ 	/* {TYPE, CT, PART, "NAME", CHANNEL, DECOUPLE} */
+ 	{0, 0, 0, "flashlights-sywt78", 0, 0},
+ };
++#elif defined(CONFIG_MTK_FLASHLIGHT_AW3644)
++const struct flashlight_device_id flashlight_id[] = {
++	/* {TYPE, CT, PART, "NAME", CHANNEL, DECOUPLE} */
++	{0, 0, 0, "flashlights-aw3644", 1, 1},
++	{1, 0, 0, "flashlights-aw3644", 0, 1},
++};
+ #else
+ const struct flashlight_device_id flashlight_id[] = {
+ 	/* {TYPE, CT, PART, "NAME", CHANNEL, DECOUPLE} */

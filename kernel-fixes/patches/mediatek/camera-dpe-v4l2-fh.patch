@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 01:56:17 +0700
+Subject: [PATCH] misc: mediatek: cameraisp: dpe: Use a V4L2 file handle
+
+The V4L2 core refuses to open the node of a driver without one:
+
+  WARNING: at drivers/media/v4l2-core/v4l2-dev.c:438 v4l2_open+0x124/0x158
+
+Put the handle at the start of the data that the driver keeps for each
+open file.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ .../cameraisp/dpe/isp_60/camera_dpe.c         | 23 +++++++++++++++++--
+ 1 file changed, 21 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/misc/mediatek/cameraisp/dpe/isp_60/camera_dpe.c b/drivers/misc/mediatek/cameraisp/dpe/isp_60/camera_dpe.c
+index 6b63151a1c4a..f2bc6337d46e 100644
+--- a/drivers/misc/mediatek/cameraisp/dpe/isp_60/camera_dpe.c
++++ b/drivers/misc/mediatek/cameraisp/dpe/isp_60/camera_dpe.c
+@@ -36,6 +36,7 @@
+ #include <linux/mutex.h>
+ #include <media/v4l2-device.h>
+ #include <media/videobuf2-v4l2.h>
++#include <media/v4l2-fh.h>
+ #include <media/v4l2-ioctl.h>
+ #include <linux/completion.h>
+ #define KERNEL_DMA_BUFFER
+@@ -409,6 +410,7 @@ struct tee_mmu {
+  *
+  **************************************************************/
+ struct DPE_USER_INFO_STRUCT {
++	struct v4l2_fh fh;	/* first, both are the private_data of the file */
+ 	pid_t Pid;
+ 	pid_t Tid;
+ };
+@@ -4235,7 +4237,7 @@ static signed int DPE_open(struct inode *pInode, struct file *pFile)
+ 	// spin_lock(&(DPEInfo.SpinLockDPERef));
+ 	mutex_lock(&(MutexDPERef));
+ 	pFile->private_data = NULL;
+-	pFile->private_data = kmalloc(sizeof(struct DPE_USER_INFO_STRUCT),
++	pFile->private_data = kzalloc(sizeof(struct DPE_USER_INFO_STRUCT),
+ 								GFP_ATOMIC);
+ 	if (pFile->private_data == NULL) {
+ 		LOG_DBG("kmalloc failed, (proc, pid, tgid)=(%s, %d, %d)",
+@@ -4484,12 +4486,29 @@ static inline signed int DPE_RegCharDev(void)
+  ******************************************************************************/
+ static int dpe_fop_open(struct file *filp)
+ {
+-	DPE_open(NULL, filp);
++	struct DPE_USER_INFO_STRUCT *info;
++	int ret;
++
++	ret = DPE_open(NULL, filp);
++	if (ret)
++		return ret;
++
++	info = filp->private_data;
++	v4l2_fh_init(&info->fh, video_devdata(filp));
++	v4l2_fh_add(&info->fh, filp);
++
+ 	return 0;
+ }
+ static int dpe_fop_release(struct file *file)
+ {
++	struct DPE_USER_INFO_STRUCT *info = file->private_data;
++
++	v4l2_fh_del(&info->fh, file);
++	v4l2_fh_exit(&info->fh);
++	/* v4l2_fh_del() cleared it */
++	file->private_data = info;
+ 	DPE_release(NULL, file);
++
+ 	return 0;
+ }
+ unsigned int dpe_fop_poll(struct file *file, poll_table *wait)

@@ -1,0 +1,86 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 20:23:45 +0700
+Subject: [PATCH] misc: mediatek: wlan: Allocate the dummy network device
+
+`struct net_device` ends in a flexible array and must not be embedded, and
+`init_dummy_netdev()` is not available any more. Allocate the device that
+the NAPI context needs with `alloc_netdev_dummy()`.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ .../connectivity/wlan/core/gen4m/os/linux/gl_init.c |  5 ++++-
+ .../connectivity/wlan/core/gen4m/os/linux/gl_kal.c  | 13 +++++++++----
+ .../wlan/core/gen4m/os/linux/include/gl_os.h        |  2 +-
+ 3 files changed, 14 insertions(+), 6 deletions(-)
+
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
+index f1e225e6b694..dc81dd357130 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_init.c
+@@ -2885,7 +2885,10 @@ static void glTxRxInit(struct GLUE_INFO *prGlueInfo)
+ 	kalRxWorkInit(prGlueInfo);
+ #endif /* CFG_SUPPORT_RX_WORK */
+ #if CFG_SUPPORT_RX_GRO
+-	kalNapiInit(prGlueInfo);
++	if (kalNapiInit(prGlueInfo)) {
++		DBGLOG(INIT, ERROR, "No memory for the NAPI device\n");
++		return;
++	}
+ #if CFG_SUPPORT_RX_NAPI
+ 	kalNapiRxDirectInit(prGlueInfo);
+ 	kalNapiEnable(prGlueInfo);
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
+index 5f52ebda5043..11bbd643ca15 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
+@@ -14015,7 +14015,8 @@ uint8_t kalRxGroInit(struct net_device *prDev)
+ void kalNapiThreadedInit(struct GLUE_INFO *prGlueInfo)
+ {
+ #if KERNEL_VERSION(5, 15, 0) <= CFG80211_VERSION_CODE
+-	if (dev_set_threaded(&prGlueInfo->dummy_dev, TRUE) != 0) {
++	if (dev_set_threaded(prGlueInfo->dummy_dev,
++			     NETDEV_NAPI_THREADED_ENABLED) != 0) {
+ 		prGlueInfo->napi_thread = NULL;
+ 		DBGLOG(INIT, ERROR, "Napi Threaded Init Fail\n");
+ 	} else {
+@@ -14039,12 +14040,14 @@ uint8_t kalNapiInit(struct GLUE_INFO *prGlueInfo)
+ 	spin_lock_init(&prGlueInfo->napi_spinlock);
+ 	skb_queue_head_init(&prGlueInfo->rRxNapiSkbQ);
+ 	/* use dummy device to register napi */
+-	init_dummy_netdev(&prGlueInfo->dummy_dev);
++	prGlueInfo->dummy_dev = alloc_netdev_dummy(0);
++	if (!prGlueInfo->dummy_dev)
++		return 1;
+ #if (KERNEL_VERSION(6, 1, 0) <= LINUX_VERSION_CODE)
+-	netif_napi_add(&prGlueInfo->dummy_dev, &prGlueInfo->napi,
++	netif_napi_add(prGlueInfo->dummy_dev, &prGlueInfo->napi,
+ 			kalNapiPoll);
+ #else
+-	netif_napi_add(&prGlueInfo->dummy_dev, &prGlueInfo->napi,
++	netif_napi_add(prGlueInfo->dummy_dev, &prGlueInfo->napi,
+ 			kalNapiPoll, NAPI_POLL_WEIGHT);
+ #endif
+ #if CFG_SUPPORT_RX_NAPI_THREADED
+@@ -14060,6 +14063,8 @@ uint8_t kalNapiInit(struct GLUE_INFO *prGlueInfo)
+ uint8_t kalNapiUninit(struct GLUE_INFO *prGlueInfo)
+ {
+ 	netif_napi_del(&prGlueInfo->napi);
++	free_netdev(prGlueInfo->dummy_dev);
++	prGlueInfo->dummy_dev = NULL;
+ #if CFG_SUPPORT_RX_NAPI_THREADED
+ 	kalNapiThreadedUninit(prGlueInfo);
+ #endif /* CFG_SUPPORT_RX_NAPI_THREADED */
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_os.h b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_os.h
+index e88ae58a0ed0..b934a5bcf4e7 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_os.h
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_os.h
+@@ -918,7 +918,7 @@ struct GLUE_INFO {
+ #endif /* CFG_SUPPORT_TASKLET_FREE_MSDU */
+ 
+ #if CFG_SUPPORT_RX_GRO
+-	struct net_device dummy_dev;
++	struct net_device *dummy_dev;
+ 	struct napi_struct napi;
+ 	OS_SYSTIME tmGROFlushTimeout;
+ 	spinlock_t napi_spinlock;

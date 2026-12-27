@@ -1,0 +1,167 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 20:43:15 +0700
+Subject: [PATCH] wlan: gen4m: Follow the cfg80211 changes up to v6.18
+
+Some callbacks learned about links and radios, the beacon is part of
+`struct cfg80211_ap_update`, and the channel switch notifications lost the
+puncturing bitmap, which is part of the channel definition now.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ .../wlan/core/gen4m/os/linux/gl_cfg80211.c        | 15 ++++++++-------
+ .../wlan/core/gen4m/os/linux/gl_kal.c             |  4 +++-
+ .../wlan/core/gen4m/os/linux/gl_p2p_kal.c         |  9 +++++++--
+ .../core/gen4m/os/linux/include/gl_cfg80211.h     | 13 +++++++------
+ 4 files changed, 25 insertions(+), 16 deletions(-)
+
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_cfg80211.c b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_cfg80211.c
+index a6c163467d41..c74694ac3fc6 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_cfg80211.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_cfg80211.c
+@@ -7015,7 +7015,8 @@ int mtk_uninit_ap_role(struct GLUE_INFO *prGlueInfo,
+ int mtk_cfg_start_radar_detection(struct wiphy *wiphy,
+ 				  struct net_device *dev,
+ 				  struct cfg80211_chan_def *chandef,
+-				  unsigned int cac_time_ms)
++				  unsigned int cac_time_ms,
++				  int link_id)
+ {
+ #if CFG_ENABLE_WIFI_DIRECT && CFG_ENABLE_WIFI_DIRECT_CFG_80211
+ 	struct GLUE_INFO *prGlueInfo = NULL;
+@@ -9029,7 +9030,7 @@ int mtk_cfg_start_ap(struct wiphy *wiphy,
+ 
+ int mtk_cfg_change_beacon(struct wiphy *wiphy,
+ 			  struct net_device *dev,
+-			  struct cfg80211_beacon_data *info)
++			  struct cfg80211_ap_update *info)
+ {
+ 	struct GLUE_INFO *prGlueInfo = NULL;
+ 
+@@ -9046,7 +9047,7 @@ int mtk_cfg_change_beacon(struct wiphy *wiphy,
+ 		return -EFAULT;
+ 	}
+ #endif
+-	return mtk_p2p_cfg80211_change_beacon(wiphy, dev, info);
++	return mtk_p2p_cfg80211_change_beacon(wiphy, dev, &info->beacon);
+ }
+ 
+ #if (KERNEL_VERSION(5, 19, 2) <= CFG80211_VERSION_CODE) || \
+@@ -9083,7 +9084,7 @@ int mtk_cfg_stop_ap(struct wiphy *wiphy, struct net_device *dev)
+ }
+ 
+ int mtk_cfg_set_wiphy_params(struct wiphy *wiphy,
+-			     u32 changed)
++			     int radio_idx, u32 changed)
+ {
+ 	struct GLUE_INFO *prGlueInfo = NULL;
+ 
+@@ -9133,7 +9134,7 @@ int mtk_cfg_set_bitrate_mask(struct wiphy *wiphy,
+ }
+ 
+ int mtk_cfg_set_txpower(struct wiphy *wiphy,
+-			struct wireless_dev *wdev,
++			struct wireless_dev *wdev, int radio_idx,
+ 			enum nl80211_tx_power_setting type, int mbm)
+ {
+ 	struct GLUE_INFO *prGlueInfo = NULL;
+@@ -9155,8 +9156,8 @@ int mtk_cfg_set_txpower(struct wiphy *wiphy,
+ }
+ 
+ int mtk_cfg_get_txpower(struct wiphy *wiphy,
+-			struct wireless_dev *wdev,
+-			int *dbm)
++			struct wireless_dev *wdev, int radio_idx,
++			unsigned int link_id, int *dbm)
+ {
+ 	struct GLUE_INFO *prGlueInfo = NULL;
+ 
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
+index 11bbd643ca15..26cbe406b5ef 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_kal.c
+@@ -12041,7 +12041,9 @@ void kalIndicateChannelSwitch(struct GLUE_INFO *prGlueInfo,
+ 
+ 	cfg80211_chandef_create(&chandef, prChannel, rChannelType);
+ 
+-#if (KERNEL_VERSION(6, 3, 0) <= CFG80211_VERSION_CODE)
++#if (KERNEL_VERSION(6, 9, 0) <= CFG80211_VERSION_CODE)
++	cfg80211_ch_switch_notify(prDevHandler, &chandef, linkIdx);
++#elif (KERNEL_VERSION(6, 3, 0) <= CFG80211_VERSION_CODE)
+ 	cfg80211_ch_switch_notify(prDevHandler, &chandef,
+ 		linkIdx, 0);
+ #elif (CFG_ADVANCED_80211_MLO == 1)
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_p2p_kal.c b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_p2p_kal.c
+index b450432a95ca..12a1a90174a7 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_p2p_kal.c
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/gl_p2p_kal.c
+@@ -2701,7 +2701,10 @@ void kalP2pIndicateChnlSwitchStarted(struct ADAPTER *prAdapter,
+ 	if (prP2PInfo->prWdev->iftype != NL80211_IFTYPE_AP)
+ 		goto queue_ctrl;
+ 
+-#if (KERNEL_VERSION(6, 3, 0) <= CFG80211_VERSION_CODE)
++#if (KERNEL_VERSION(6, 9, 0) <= CFG80211_VERSION_CODE)
++	cfg80211_ch_switch_started_notify(prNetdevice, &chandef,
++				  ucLinkIdx, ucCsaCount, fgQuiet);
++#elif (KERNEL_VERSION(6, 3, 0) <= CFG80211_VERSION_CODE)
+ 	cfg80211_ch_switch_started_notify(prNetdevice, &chandef,
+ 				  ucLinkIdx, ucCsaCount, fgQuiet, 0);
+ #elif (KERNEL_VERSION(6, 1, 0) <= CFG80211_VERSION_CODE) && \
+@@ -2865,7 +2868,9 @@ void kalP2pIndicateChnlSwitch(struct ADAPTER *prAdapter,
+ 		chandef.center_freq2,
+ 		chandef.chan->dfs_state);
+ 
+-#if (KERNEL_VERSION(6, 3, 0) <= CFG80211_VERSION_CODE)
++#if (KERNEL_VERSION(6, 9, 0) <= CFG80211_VERSION_CODE)
++	cfg80211_ch_switch_notify(prNetdevice, &chandef, linkIdx);
++#elif (KERNEL_VERSION(6, 3, 0) <= CFG80211_VERSION_CODE)
+ 	cfg80211_ch_switch_notify(prNetdevice, &chandef,
+ 		linkIdx, 0);
+ #elif (CFG_ADVANCED_80211_MLO == 1)
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_cfg80211.h b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_cfg80211.h
+index 8295ac984ccc..43ecac9dde5f 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_cfg80211.h
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/os/linux/include/gl_cfg80211.h
+@@ -682,7 +682,8 @@ int mtk_cfg_testmode_cmd(struct wiphy *wiphy, void *data,
+ int mtk_cfg_start_radar_detection(struct wiphy *wiphy,
+ 				  struct net_device *dev,
+ 				  struct cfg80211_chan_def *chandef,
+-				  unsigned int cac_time_ms);
++				  unsigned int cac_time_ms,
++				  int link_id);
+ #else
+ int mtk_cfg_start_radar_detection(struct wiphy *wiphy,
+ 				  struct net_device *dev,
+@@ -716,7 +717,7 @@ int mtk_cfg_start_ap(struct wiphy *wiphy,
+ 		     struct cfg80211_ap_settings *settings);
+ int mtk_cfg_change_beacon(struct wiphy *wiphy,
+ 			  struct net_device *dev,
+-			  struct cfg80211_beacon_data *info);
++			  struct cfg80211_ap_update *info);
+ #if (KERNEL_VERSION(5, 19, 2) <= CFG80211_VERSION_CODE) || \
+ 	(CFG_ADVANCED_80211_MLO == 1)
+ int mtk_cfg_stop_ap(struct wiphy *wiphy, struct net_device *dev,
+@@ -725,7 +726,7 @@ int mtk_cfg_stop_ap(struct wiphy *wiphy, struct net_device *dev,
+ int mtk_cfg_stop_ap(struct wiphy *wiphy, struct net_device *dev);
+ #endif
+ int mtk_cfg_set_wiphy_params(struct wiphy *wiphy,
+-			     u32 changed);
++			     int radio_idx, u32 changed);
+ #if (KERNEL_VERSION(5, 19, 2) <= CFG80211_VERSION_CODE) || \
+ 	(CFG_ADVANCED_80211_MLO == 1)
+ int mtk_cfg_set_bitrate_mask(struct wiphy *wiphy,
+@@ -740,11 +741,11 @@ int mtk_cfg_set_bitrate_mask(struct wiphy *wiphy,
+ 			     const struct cfg80211_bitrate_mask *mask);
+ #endif
+ int mtk_cfg_set_txpower(struct wiphy *wiphy,
+-			struct wireless_dev *wdev,
++			struct wireless_dev *wdev, int radio_idx,
+ 			enum nl80211_tx_power_setting type, int mbm);
+ int mtk_cfg_get_txpower(struct wiphy *wiphy,
+-			struct wireless_dev *wdev,
+-			int *dbm);
++			struct wireless_dev *wdev, int radio_idx,
++			unsigned int link_id, int *dbm);
+ #endif /* (CFG_ENABLE_WIFI_DIRECT_CFG_80211 != 0) */
+ 
+ int mtk_cfg80211_update_ft_ies(struct wiphy *wiphy, struct net_device *dev,

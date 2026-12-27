@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 02:22:46 +0700
+Subject: [PATCH] clk: mediatek: mt6877: Do not crash on a failed clock check
+
+The checks look for clocks that are still on when a power domain is
+turned off. That is worth a message with the registers, but no reason to
+take the phone down.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/clk/mediatek/clkchk-mt6877.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/clk/mediatek/clkchk-mt6877.c b/drivers/clk/mediatek/clkchk-mt6877.c
+index 83746ff7e1c8..567f3a84ad52 100644
+--- a/drivers/clk/mediatek/clkchk-mt6877.c
++++ b/drivers/clk/mediatek/clkchk-mt6877.c
+@@ -14,7 +14,7 @@
+ #include "clkchk-mt6877.h"
+ #include "clkdbg.h"
+ #define TAG			"[clkchk] "
+-#define	BUG_ON_CHK_ENABLE	1
++#define	BUG_ON_CHK_ENABLE	0
+ 
+ int __attribute__((weak)) get_sw_req_vcore_opp(void)
+ {

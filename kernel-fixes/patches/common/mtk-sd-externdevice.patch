@@ -1,0 +1,34 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 22:07:58 +0700
+Subject: [PATCH] mmc: mtk-sd: Name the MT6877 SD controller `externdevice`
+
+The fstab of the vendor matches the SD card with
+`/devices/platform/externdevice*`. The v4.19 driver renamed the device,
+do the same so that vold finds the card.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/mmc/host/mtk-sd.c | 9 +++++++++
+ 1 file changed, 9 insertions(+)
+
+diff --git a/drivers/mmc/host/mtk-sd.c b/drivers/mmc/host/mtk-sd.c
+index 69717efeffaa..425477e3e369 100644
+--- a/drivers/mmc/host/mtk-sd.c
++++ b/drivers/mmc/host/mtk-sd.c
+@@ -2978,6 +2978,15 @@ static int msdc_drv_probe(struct platform_device *pdev)
+ 	if (ret)
+ 		return ret;
+ 
++	/* The fstab of the vendor finds the SD card by this device name */
++	if (of_device_is_compatible(pdev->dev.of_node, "mediatek,mt6877-mmc") &&
++	    mmc_card_is_removable(mmc) &&
++	    strcmp(dev_name(&pdev->dev), "externdevice")) {
++		ret = device_rename(&pdev->dev, "externdevice");
++		if (ret)
++			return ret;
++	}
++
+ 	host->base = devm_platform_ioremap_resource(pdev, 0);
+ 	if (IS_ERR(host->base))
+ 		return PTR_ERR(host->base);

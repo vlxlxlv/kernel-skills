@@ -1,0 +1,46 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 08:02:02 +0700
+Subject: [PATCH] misc: mediatek: extcon: Drive VBUS through the charger on
+ MT6877
+
+The extcon node asks for the usb-otg-vbus regulator, but the MT6360 v1
+charger driver used on this platform does not register one. The regulator
+lookup returns -EPROBE_DEFER forever, so the extcon driver never binds,
+nothing sets the role of the MTU3 controller and the USB gadget never
+connects to a host.
+
+Switch the boost output through the primary charger, as the other
+platforms with the v1 charger framework do, and drop the supply.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ arch/arm64/boot/dts/mediatek/mt6877.dts | 1 -
+ drivers/misc/mediatek/extcon/Makefile   | 2 +-
+ 2 files changed, 1 insertion(+), 2 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6877.dts b/arch/arm64/boot/dts/mediatek/mt6877.dts
+index c7fc970c1849..6278580e50ad 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6877.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6877.dts
+@@ -6478,7 +6478,6 @@ u3port0: usb3-phy0@11e40700 {
+ 	extcon_usb: extcon_usb {
+ 		compatible = "mediatek,extcon-usb";
+ 		charger = <&mt6360_chg>;
+-		vbus-supply = <&otg_vbus>;
+ 		mediatek,bypss-typec-sink = <1>;
+ 		port {
+ 			usb_role: endpoint {
+diff --git a/drivers/misc/mediatek/extcon/Makefile b/drivers/misc/mediatek/extcon/Makefile
+index 0a8b9cb514a5..050514ca9d59 100644
+--- a/drivers/misc/mediatek/extcon/Makefile
++++ b/drivers/misc/mediatek/extcon/Makefile
+@@ -6,7 +6,7 @@ ccflags-$(CONFIG_MTK_USB_TYPEC_U3_MUX) += -I$(srctree)/drivers/misc/mediatek/typ
+ obj-$(CONFIG_EXTCON_MTK_USB) += extcon-mtk-usb.o
+ 
+ #ADAPT_CHARGER_V1/ADAPT_PSY_V1 used to adapt charger/psy v1
+-ifeq (y, $(filter y, $(CONFIG_MACH_MT6768) $(CONFIG_MACH_MT6781) \
++ifeq (y, $(filter y, $(CONFIG_MACH_MT6877) $(CONFIG_MACH_MT6768) $(CONFIG_MACH_MT6781) \
+  $(CONFIG_MACH_MT6739) $(CONFIG_MACH_MT6833) $(CONFIG_MACH_MT6893) $(CONFIG_MACH_MT6885) \
+  $(CONFIG_MACH_MT6853) $(CONFIG_MACH_MT6873) $(CONFIG_MACH_MT6785)))
+ ccflags-y += -DADAPT_CHARGER_V1

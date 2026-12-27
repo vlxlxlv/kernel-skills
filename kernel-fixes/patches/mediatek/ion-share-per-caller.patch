@@ -1,0 +1,212 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 14:53:09 +0700
+Subject: [PATCH] staging: android: mtk_ion_compat: Share buffers with a file
+ of the caller
+
+Legacy ION exports a new dma-buf file for every ION_IOC_SHARE and
+ION_IOC_MAP, so the file carries the security label of the caller. The
+compat layer returns the file of the process that allocated the buffer.
+SELinux then stops vpud from using the frame buffers of the codec HAL:
+
+  avc: denied { use } comm="vdec_srv" path="/dmabuf:"
+  scontext=u:r:vpud_native:s0 tcontext=u:r:mtk_hal_c2:s0 tclass=fd
+
+Export a file that forwards to the buffer when the caller may not use the
+original one. All other callers keep getting the original file.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/staging/android/mtk_ion_compat.c | 150 ++++++++++++++++++++++-
+ 1 file changed, 146 insertions(+), 4 deletions(-)
+
+diff --git a/drivers/staging/android/mtk_ion_compat.c b/drivers/staging/android/mtk_ion_compat.c
+index 99d20891e228..da1933aca305 100644
+--- a/drivers/staging/android/mtk_ion_compat.c
++++ b/drivers/staging/android/mtk_ion_compat.c
+@@ -27,6 +27,7 @@
+ #include <linux/of_platform.h>
+ #include <linux/platform_device.h>
+ #include <linux/pm_runtime.h>
++#include <linux/security.h>
+ #include <linux/slab.h>
+ #include <linux/sizes.h>
+ #include <linux/uaccess.h>
+@@ -251,6 +252,136 @@ static int mtk_ion_add_buffer(struct mtk_ion_compat_client *client,
+ 	return handle;
+ }
+ 
++/*
++ * Legacy ION exports a new file for every share, which belongs to the process
++ * that asked for it. These operations give such a file for a buffer of another
++ * process, everything is passed on to the buffer in priv.
++ */
++static int mtk_ion_shared_attach(struct dma_buf *dmabuf,
++				 struct dma_buf_attachment *attach)
++{
++	struct dma_buf_attachment *real;
++
++	real = dma_buf_attach(dmabuf->priv, attach->dev);
++	if (IS_ERR(real))
++		return PTR_ERR(real);
++	attach->priv = real;
++
++	return 0;
++}
++
++static void mtk_ion_shared_detach(struct dma_buf *dmabuf,
++				  struct dma_buf_attachment *attach)
++{
++	dma_buf_detach(dmabuf->priv, attach->priv);
++}
++
++static struct sg_table *mtk_ion_shared_map(struct dma_buf_attachment *attach,
++					   enum dma_data_direction direction)
++{
++	/* The reservation object is shared, the caller holds its lock. */
++	return dma_buf_map_attachment(attach->priv, direction);
++}
++
++static void mtk_ion_shared_unmap(struct dma_buf_attachment *attach,
++				 struct sg_table *table,
++				 enum dma_data_direction direction)
++{
++	dma_buf_unmap_attachment(attach->priv, table, direction);
++}
++
++static void mtk_ion_shared_release(struct dma_buf *dmabuf)
++{
++	dma_buf_put(dmabuf->priv);
++}
++
++static int mtk_ion_shared_begin(struct dma_buf *dmabuf,
++				enum dma_data_direction direction)
++{
++	return dma_buf_begin_cpu_access(dmabuf->priv, direction);
++}
++
++static int mtk_ion_shared_begin_partial(struct dma_buf *dmabuf,
++					enum dma_data_direction direction,
++					unsigned int offset, unsigned int len)
++{
++	return dma_buf_begin_cpu_access_partial(dmabuf->priv, direction,
++						offset, len);
++}
++
++static int mtk_ion_shared_end(struct dma_buf *dmabuf,
++			      enum dma_data_direction direction)
++{
++	return dma_buf_end_cpu_access(dmabuf->priv, direction);
++}
++
++static int mtk_ion_shared_end_partial(struct dma_buf *dmabuf,
++				      enum dma_data_direction direction,
++				      unsigned int offset, unsigned int len)
++{
++	return dma_buf_end_cpu_access_partial(dmabuf->priv, direction,
++					      offset, len);
++}
++
++static int mtk_ion_shared_mmap(struct dma_buf *dmabuf,
++			       struct vm_area_struct *vma)
++{
++	struct dma_buf *real = dmabuf->priv;
++
++	/* dma_buf_mmap() would put the file of the other process in the VMA. */
++	if (!real->ops->mmap)
++		return -EINVAL;
++
++	return real->ops->mmap(real, vma);
++}
++
++static int mtk_ion_shared_vmap(struct dma_buf *dmabuf, struct iosys_map *map)
++{
++	return dma_buf_vmap(dmabuf->priv, map);
++}
++
++static void mtk_ion_shared_vunmap(struct dma_buf *dmabuf, struct iosys_map *map)
++{
++	dma_buf_vunmap(dmabuf->priv, map);
++}
++
++static const struct dma_buf_ops mtk_ion_shared_ops = {
++	.attach = mtk_ion_shared_attach,
++	.detach = mtk_ion_shared_detach,
++	.map_dma_buf = mtk_ion_shared_map,
++	.unmap_dma_buf = mtk_ion_shared_unmap,
++	.release = mtk_ion_shared_release,
++	.begin_cpu_access = mtk_ion_shared_begin,
++	.begin_cpu_access_partial = mtk_ion_shared_begin_partial,
++	.end_cpu_access = mtk_ion_shared_end,
++	.end_cpu_access_partial = mtk_ion_shared_end_partial,
++	.mmap = mtk_ion_shared_mmap,
++	.vmap = mtk_ion_shared_vmap,
++	.vunmap = mtk_ion_shared_vunmap,
++};
++
++/* Get a reference on a dma-buf of the handle that the caller may use. */
++static struct dma_buf *mtk_ion_shared_get(struct dma_buf *dmabuf)
++{
++	DEFINE_DMA_BUF_EXPORT_INFO(exp_info);
++	struct dma_buf *shared;
++
++	get_dma_buf(dmabuf);
++	if (!security_file_receive(dmabuf->file))
++		return dmabuf;
++
++	exp_info.ops = &mtk_ion_shared_ops;
++	exp_info.size = dmabuf->size;
++	exp_info.flags = O_RDWR;
++	exp_info.resv = dmabuf->resv;
++	exp_info.priv = dmabuf;
++	shared = dma_buf_export(&exp_info);
++	if (IS_ERR(shared))
++		dma_buf_put(dmabuf);
++
++	return shared;
++}
++
+ static int mtk_ion_import(struct mtk_ion_compat_client *client, int fd)
+ {
+ 	struct mtk_ion_compat_buffer *buffer;
+@@ -262,6 +393,13 @@ static int mtk_ion_import(struct mtk_ion_compat_client *client, int fd)
+ 	dmabuf = dma_buf_get(fd);
+ 	if (IS_ERR(dmabuf))
+ 		return PTR_ERR(dmabuf);
++	if (dmabuf->ops == &mtk_ion_shared_ops) {
++		struct dma_buf *shared = dmabuf;
++
++		dmabuf = shared->priv;
++		get_dma_buf(dmabuf);
++		dma_buf_put(shared);
++	}
+ 
+ 	buffer = kzalloc(sizeof(*buffer), GFP_KERNEL);
+ 	if (!buffer) {
+@@ -367,6 +505,7 @@ static int mtk_ion_free(struct mtk_ion_compat_client *client, int handle)
+ static int mtk_ion_share(struct mtk_ion_compat_client *client, int handle)
+ {
+ 	struct mtk_ion_compat_buffer *buffer;
++	struct dma_buf *dmabuf;
+ 	int fd;
+ 
+ 	mutex_lock(&client->lock);
+@@ -376,11 +515,14 @@ static int mtk_ion_share(struct mtk_ion_compat_client *client, int handle)
+ 		return -EINVAL;
+ 	}
+ 
+-	get_dma_buf(buffer->dmabuf);
+-	fd = dma_buf_fd(buffer->dmabuf, O_CLOEXEC);
+-	if (fd < 0)
+-		dma_buf_put(buffer->dmabuf);
++	dmabuf = mtk_ion_shared_get(buffer->dmabuf);
+ 	mutex_unlock(&client->lock);
++	if (IS_ERR(dmabuf))
++		return PTR_ERR(dmabuf);
++
++	fd = dma_buf_fd(dmabuf, O_CLOEXEC);
++	if (fd < 0)
++		dma_buf_put(dmabuf);
+ 
+ 	return fd;
+ }

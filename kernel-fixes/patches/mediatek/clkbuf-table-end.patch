@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 20:43:17 +0700
+Subject: [PATCH] misc: mediatek: clkbuf: Terminate the device table
+
+Matching a device read on behind the table when it was not the clock
+buffer.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/misc/mediatek/base/power/clkbuf_v1/mtk_clkbuf_ctl.c | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/drivers/misc/mediatek/base/power/clkbuf_v1/mtk_clkbuf_ctl.c b/drivers/misc/mediatek/base/power/clkbuf_v1/mtk_clkbuf_ctl.c
+index 91618c01be09..068b93780d44 100644
+--- a/drivers/misc/mediatek/base/power/clkbuf_v1/mtk_clkbuf_ctl.c
++++ b/drivers/misc/mediatek/base/power/clkbuf_v1/mtk_clkbuf_ctl.c
+@@ -186,6 +186,7 @@ static const struct of_device_id mtk_clkbuf_of_match[] = {
+ {
+ 		.compatible = "mediatek,pmic_clock_buffer",
+ 	},
++	{ /* sentinel */ }
+ };
+ 
+ MODULE_DEVICE_TABLE(of, mtk_clkbuf_of_match);

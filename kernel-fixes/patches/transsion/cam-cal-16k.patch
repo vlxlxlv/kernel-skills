@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 08:22:53 +0700
+Subject: [PATCH] misc: mediatek: cam_cal: Allow 16K reads for the s5kjn1
+
+The camera HAL of the h777 reads the calibration of the main camera up to
+offset 15088, but sensors without an entry are limited to 8K and the read
+returns nothing. Add an entry with the size only, the common read function
+stays in use.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/misc/mediatek/cam_cal/src/isp6s_mon/cam_cal_list.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/misc/mediatek/cam_cal/src/isp6s_mon/cam_cal_list.c b/drivers/misc/mediatek/cam_cal/src/isp6s_mon/cam_cal_list.c
+index 6721ccf23f52..a82e65e7bf8c 100644
+--- a/drivers/misc/mediatek/cam_cal/src/isp6s_mon/cam_cal_list.c
++++ b/drivers/misc/mediatek/cam_cal/src/isp6s_mon/cam_cal_list.c
+@@ -13,7 +13,7 @@
+ #define MAX_EEPROM_SIZE_32K 0x8000
+ 
+ struct stCAM_CAL_LIST_STRUCT g_camCalList[] = {
+-
++	{S5KJN1_SENSOR_ID, 0, NULL, MAX_EEPROM_SIZE_16K},
+ 	/*  ADD before this line */
+ 	{0, 0, 0}       /*end of list */
+ };

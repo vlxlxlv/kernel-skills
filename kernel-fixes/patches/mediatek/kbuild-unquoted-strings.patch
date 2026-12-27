@@ -1,0 +1,1714 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 20:43:11 +0700
+Subject: [PATCH] treewide: Compare unquoted strings in the MediaTek Makefiles
+
+String options reach the Makefiles without their quotes since commit
+129ab0d2d9f3 ("kbuild: do not quote string values in
+include/config/auto.conf"), so every comparison with a quoted platform
+name failed and left the drivers behind it out of the kernel.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/gpu/mediatek/Makefile                 |  2 +-
+ drivers/gpu/mediatek/ged/Makefile             | 36 +++++++++----------
+ drivers/memory/mediatek/Makefile              |  4 +--
+ drivers/misc/mediatek/Makefile                |  4 +--
+ drivers/misc/mediatek/aee/Makefile            |  4 +--
+ drivers/misc/mediatek/audio_ipi/Makefile      |  4 +--
+ .../mediatek/base/power/cm_mgr_v1/Makefile    |  4 +--
+ .../base/power/cm_mgr_v1/mt6885/Makefile      |  2 +-
+ .../base/power/cpufreq_v2/src/Makefile        |  2 +-
+ .../base/power/eem_v2/mt6893/Makefile         |  4 +--
+ .../mediatek/base/power/eemgpu_v2/Makefile    |  2 +-
+ .../mediatek/base/power/mcdi/mcdi_v1/Makefile |  2 +-
+ .../mediatek/base/power/ppm_v3/src/Makefile   |  2 +-
+ drivers/misc/mediatek/base/power/qos/Makefile |  4 +--
+ .../misc/mediatek/base/power/swpm_v1/Makefile |  2 +-
+ .../mediatek/base/power/vcorefs_v3/Makefile   |  2 +-
+ drivers/misc/mediatek/cameraisp/dip/Makefile  |  2 +-
+ drivers/misc/mediatek/cmdq/v2/Makefile        |  4 +--
+ drivers/misc/mediatek/cmdq/v3/mt6885/Makefile |  2 +-
+ .../misc/mediatek/connectivity/gps/Makefile   |  8 ++---
+ drivers/misc/mediatek/dramc/Makefile          |  2 +-
+ drivers/misc/mediatek/ext_disp/Makefile       |  4 +--
+ .../mediatek/ext_disp/common/test/Makefile    |  2 +-
+ .../misc/mediatek/ext_disp/mt6885/Makefile    |  6 ++--
+ .../mediatek/ext_disp/mt6885/test/Makefile    |  2 +-
+ drivers/misc/mediatek/jpeg/Makefile           |  2 +-
+ drivers/misc/mediatek/m4u/Makefile            |  8 ++---
+ drivers/misc/mediatek/mdp/Makefile            |  6 ++--
+ drivers/misc/mediatek/mdp/mt6853/Makefile     |  2 +-
+ drivers/misc/mediatek/mdp/mt6885/Makefile     |  2 +-
+ drivers/misc/mediatek/mdp/mt6893/Makefile     |  2 +-
+ drivers/misc/mediatek/mmdvfs/Makefile         | 20 +++++------
+ drivers/misc/mediatek/perf_common/Makefile    |  2 +-
+ .../performance/boost_ctrl/cpu_ctrl/Makefile  |  2 +-
+ .../performance/boost_ctrl/dram_ctrl/Makefile |  4 +--
+ drivers/misc/mediatek/pmic/mt6358/v1/Makefile |  2 +-
+ drivers/misc/mediatek/pmic/mt6359/v1/Makefile |  2 +-
+ drivers/misc/mediatek/pseudo_m4u/Makefile     |  2 +-
+ drivers/misc/mediatek/qos/Makefile            |  2 +-
+ .../mediatek/sensor/1.0/step_counter/Makefile |  2 +-
+ drivers/misc/mediatek/smi/Makefile            | 18 +++++-----
+ drivers/misc/mediatek/sspm/Makefile           |  2 +-
+ .../mediatek/thermal/common/coolers/Makefile  | 20 +++++------
+ .../thermal/common/thermal_zones/Makefile     | 24 ++++++-------
+ drivers/misc/mediatek/video/Makefile          |  4 +--
+ .../misc/mediatek/video/common/IPv1/Makefile  |  6 ++--
+ drivers/misc/mediatek/video/common/Makefile   |  6 ++--
+ .../misc/mediatek/video/common/aal30/Makefile |  4 +--
+ .../mediatek/video/common/color20/Makefile    | 20 +++++------
+ .../mediatek/video/common/corr10/Makefile     |  4 +--
+ .../video/common/layering_rule_base/Makefile  |  2 +-
+ .../common/layering_rule_base/v1.1/Makefile   |  4 +--
+ .../common/layering_rule_base/v1.2/Makefile   |  4 +--
+ .../common/layering_rule_base/v1/Makefile     |  4 +--
+ .../misc/mediatek/video/common/pwm10/Makefile |  4 +--
+ .../mediatek/video/common/rdma20/Makefile     |  4 +--
+ .../mediatek/video/common/wdma20/Makefile     |  4 +--
+ .../mediatek/video/mt6779/dispsys/Makefile    |  8 ++---
+ .../mediatek/video/mt6779/videox/Makefile     |  2 +-
+ .../misc/mediatek/video/mt6853/cmdq/Makefile  |  2 +-
+ .../video/mt6853/cmdq/v3/mt6853/Makefile      |  2 +-
+ .../mediatek/video/mt6853/dispsys/Makefile    |  6 ++--
+ .../mediatek/video/mt6885/dispsys/Makefile    |  6 ++--
+ drivers/misc/mediatek/vpu/Makefile            |  4 +--
+ sound/soc/mediatek/scp_ultra/Makefile         |  2 +-
+ 65 files changed, 169 insertions(+), 169 deletions(-)
+
+diff --git a/drivers/gpu/mediatek/Makefile b/drivers/gpu/mediatek/Makefile
+index dae939ece009..85a8050c16bc 100644
+--- a/drivers/gpu/mediatek/Makefile
++++ b/drivers/gpu/mediatek/Makefile
+@@ -25,7 +25,7 @@ ifneq ($(CONFIG_MTK_GPU_SUPPORT),)
+ 	obj-y += hal/
+ 	obj-y += gpufreq/
+ 	obj-y += ged/
+-ifneq (, $(findstring $(CONFIG_MTK_PLATFORM), "mt6779" "mt6785"))
++ifneq (, $(findstring $(CONFIG_MTK_PLATFORM), mt6779 mt6785))
+ 	obj-y += gpu_bm/
+ $(info *GPU defined GPU BM QoS 2.0-419)
+ endif
+diff --git a/drivers/gpu/mediatek/ged/Makefile b/drivers/gpu/mediatek/ged/Makefile
+index ef7cef76f828..cff65aca257f 100644
+--- a/drivers/gpu/mediatek/ged/Makefile
++++ b/drivers/gpu/mediatek/ged/Makefile
+@@ -96,7 +96,7 @@ endif
+ #
+ # mt6885 family config (mt6893)
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6885"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6885))
+ ccflags-y += -DMTK_GPUFREQ_V1
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+@@ -133,7 +133,7 @@ endif
+ #
+ # mt6873 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6873"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6873))
+ ccflags-y += -DMTK_GPUFREQ_V1
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+@@ -185,7 +185,7 @@ endif
+ #
+ # mt6768 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6768"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6768))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -213,7 +213,7 @@ endif
+ #
+ # mt6771 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6771))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -243,7 +243,7 @@ endif
+ #
+ # mt6763 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6763"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6763))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -267,7 +267,7 @@ endif
+ #
+ # mt6739 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6739"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6739))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -291,7 +291,7 @@ endif
+ #
+ # mt6775 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6775"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6775))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -316,7 +316,7 @@ endif
+ #
+ # mt6799 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6799"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6799))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -336,7 +336,7 @@ endif
+ #
+ # mt6759 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6759"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6759))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -356,7 +356,7 @@ endif
+ #
+ # mt6758 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6758"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6758))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -374,7 +374,7 @@ endif
+ #
+ # mt8168 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt8168"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt8168))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -396,7 +396,7 @@ endif
+ #
+ # mt3967 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt3967"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt3967))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -414,7 +414,7 @@ endif
+ #
+ # mt6757 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6757"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6757))
+ ccflags-y += \
+     -I$(srctree)/drivers/misc/mediatek/cmdq/v2 \
+     -I$(srctree)/drivers/misc/mediatek/cmdq/v2/$(subst ",,$(CONFIG_MTK_PLATFORM))
+@@ -429,7 +429,7 @@ endif
+ #
+ # mt8167 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt8167"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt8167))
+ ccflags-y += \
+     -I$(srctree)/drivers/misc/mediatek/cmdq/v2 \
+     -I$(srctree)/drivers/misc/mediatek/cmdq/v2/$(subst ",,$(CONFIG_MTK_PLATFORM))
+@@ -444,7 +444,7 @@ endif
+ #
+ # mt6761 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6761"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6761))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -467,7 +467,7 @@ endif
+ #
+ # mt6765 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6765"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6765))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -490,7 +490,7 @@ endif
+ #
+ # mt6779 config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6779"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6779))
+ #ccflags-y += -DGED_KPI_MET_DEBUG
+ ccflags-y += -DMTK_GED_KPI
+ ccflags-y += -DGED_KPI_CPU_BOOST
+@@ -514,7 +514,7 @@ endif
+ #
+ # kiboplus config
+ #
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "kiboplus"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), kiboplus))
+ ccflags-y += \
+     -I$(srctree)/drivers/misc/mediatek/cmdq/v2 \
+     -I$(srctree)/drivers/misc/mediatek/cmdq/v2/$(subst ",,$(CONFIG_MTK_PLATFORM))
+diff --git a/drivers/memory/mediatek/Makefile b/drivers/memory/mediatek/Makefile
+index 13ba5464adfe..7d32e9e03d78 100644
+--- a/drivers/memory/mediatek/Makefile
++++ b/drivers/memory/mediatek/Makefile
+@@ -3,7 +3,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/include
+ 
+ obj-$(CONFIG_MEDIATEK_DRAMC)	+= dramc_old.o
+ obj-$(CONFIG_MEDIATEK_DRAMC)	+= dramc_bin_old.o
+-ifeq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6768" "mt6739" "mt6785"))
++ifeq (,$(filter $(CONFIG_MTK_PLATFORM), mt6768 mt6739 mt6785))
+ obj-$(CONFIG_MTK_DRAMC)	+= dramc.o
+ obj-$(CONFIG_MTK_DRAMC)	+= dramc_bin.o
+ endif
+@@ -12,7 +12,7 @@ obj-$(CONFIG_MEDIATEK_EMI)	+= emicen_old.o
+ obj-$(CONFIG_MEDIATEK_EMI)	+= emimpu_old.o
+ obj-$(CONFIG_MEDIATEK_EMI)	+= emiisu_old.o
+ 
+-ifeq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6768" "mt6785"))
++ifeq (,$(filter $(CONFIG_MTK_PLATFORM), mt6768 mt6785))
+ obj-$(CONFIG_MTK_EMI)	+= emicen.o
+ obj-$(CONFIG_MTK_EMI)	+= emimpu.o
+ obj-$(CONFIG_MTK_EMI)	+= emiisu.o
+diff --git a/drivers/misc/mediatek/Makefile b/drivers/misc/mediatek/Makefile
+index fbf17ef0eb41..533158f6b7b9 100644
+--- a/drivers/misc/mediatek/Makefile
++++ b/drivers/misc/mediatek/Makefile
+@@ -46,7 +46,7 @@ obj-$(CONFIG_MTK_SENSOR_SUPPORT) += sensor/
+ obj-$(CONFIG_MTK_CCCI_DEVICES)	+=  ccci_util/
+ obj-$(CONFIG_MTK_NET_CCMNI) +=  ccmni/
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6768" "mt6739" "mt6785"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6768 mt6739 mt6785))
+ obj-$(CONFIG_MTK_DRAMC) += dramc/
+ else
+ obj-$(CONFIG_MTK_DRAMC_LEGACY) += dramc/
+@@ -69,7 +69,7 @@ obj-$(CONFIG_MTK_CMDQ_MBOX_EXT) += mdp/
+ obj-$(CONFIG_MTK_VDEC_FMT) += vdec_fmt/
+ obj-$(CONFIG_MTK_LCM) += lcm/
+ obj-$(CONFIG_MTK_LCM) += ext_disp/
+-ifeq (,$(filter $(CONFIG_MTK_PLATFORM_NAME), "mt6768" "mt6785"))
++ifeq (,$(filter $(CONFIG_MTK_PLATFORM_NAME), mt6768 mt6785))
+ # obj-y += spi_slave_drv/
+ endif
+ obj-$(CONFIG_MTK_MT6382_BDG) += hifi4dsp_spi/
+diff --git a/drivers/misc/mediatek/aee/Makefile b/drivers/misc/mediatek/aee/Makefile
+index af47f30b97ff..6995935ccb37 100644
+--- a/drivers/misc/mediatek/aee/Makefile
++++ b/drivers/misc/mediatek/aee/Makefile
+@@ -10,9 +10,9 @@
+ # MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ # GNU General Public License for more details.
+ #
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ MTK_PLATFORM := mt6765
+-else ifneq ($(CONFIG_MTK_PLATFORM), "")
++else ifneq ($(CONFIG_MTK_PLATFORM), )
+ MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ else
+ MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+diff --git a/drivers/misc/mediatek/audio_ipi/Makefile b/drivers/misc/mediatek/audio_ipi/Makefile
+index 985fe79aeee8..9bc9aea6df38 100644
+--- a/drivers/misc/mediatek/audio_ipi/Makefile
++++ b/drivers/misc/mediatek/audio_ipi/Makefile
+@@ -25,14 +25,14 @@ AUDIO_PLATFORM := mt6853
+ endif
+ 
+ ifneq ($(filter y,$(CONFIG_MTK_VOW_SUPPORT)),)
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6785" "mt6768"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6785 mt6768))
+ CONFIG_MTK_VOW_IPI_SUPPORT:= y
+ endif
+ endif
+ 
+ ifneq ($(filter y,$(CONFIG_MTK_TINYSYS_SCP_SUPPORT)),)
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6785" "mt6781"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6785 mt6781))
+ ifneq ($(filter y, $(CONFIG_MTK_ULTRASND_PROXIMITY)),)
+ subdir-ccflags-y += -DCONFIG_MTK_AUDIO_CM4_SUPPORT
+ CONFIG_MTK_AUDIO_CM4_SUPPORT := y
+diff --git a/drivers/misc/mediatek/base/power/cm_mgr_v1/Makefile b/drivers/misc/mediatek/base/power/cm_mgr_v1/Makefile
+index 66b2bdec1918..b6e8c7ad139a 100644
+--- a/drivers/misc/mediatek/base/power/cm_mgr_v1/Makefile
++++ b/drivers/misc/mediatek/base/power/cm_mgr_v1/Makefile
+@@ -37,7 +37,7 @@ else ifeq ($(CONFIG_MACH_MT6771),y)
+ PLATFORM_DIR = mt6771
+ endif
+ 
+-ifeq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
++ifeq (,$(filter $(CONFIG_MTK_PLATFORM), mt6771))
+ ifdef CONFIG_MTK_PLATFORM
+ MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ ifeq (,$(filter $(CONFIG_MACH_MT8168), y))
+@@ -85,7 +85,7 @@ ccflags-y += \
+ 	-I$(srctree)/include \
+ 	-I$(srctree)/include/memory/mediatek/ \
+ 
+-ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES),"mediatek/mt6885_3gear")
++ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES),mediatek/mt6885_3gear)
+ ccflags-y += -DTRIGEAR_CM
+ endif
+ # main
+diff --git a/drivers/misc/mediatek/base/power/cm_mgr_v1/mt6885/Makefile b/drivers/misc/mediatek/base/power/cm_mgr_v1/mt6885/Makefile
+index b3ca8c7bcb10..8559c2f93c37 100644
+--- a/drivers/misc/mediatek/base/power/cm_mgr_v1/mt6885/Makefile
++++ b/drivers/misc/mediatek/base/power/cm_mgr_v1/mt6885/Makefile
+@@ -30,7 +30,7 @@ ccflags-y += \
+ 	-I$(srctree)/include \
+ 	-I$(srctree)/include/memory/mediatek/ \
+ 
+-ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES),"mediatek/mt6885_3gear")
++ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES),mediatek/mt6885_3gear)
+ ccflags-y += -DTRIGEAR_CM
+ endif
+ # main
+diff --git a/drivers/misc/mediatek/base/power/cpufreq_v2/src/Makefile b/drivers/misc/mediatek/base/power/cpufreq_v2/src/Makefile
+index 432b06d54f09..b69badd1a998 100644
+--- a/drivers/misc/mediatek/base/power/cpufreq_v2/src/Makefile
++++ b/drivers/misc/mediatek/base/power/cpufreq_v2/src/Makefile
+@@ -20,7 +20,7 @@ ccflags-y += \
+ 	-I$(srctree)/drivers/misc/mediatek/base/power/$(CONFIG_MTK_PLATFORM)
+ #sspm
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+-ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(CONFIG_MTK_TINYSYS_SSPM_VERSION)
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(CONFIG_MTK_PLATFORM)
+diff --git a/drivers/misc/mediatek/base/power/eem_v2/mt6893/Makefile b/drivers/misc/mediatek/base/power/eem_v2/mt6893/Makefile
+index b2d42fa106f1..e9135a02377a 100644
+--- a/drivers/misc/mediatek/base/power/eem_v2/mt6893/Makefile
++++ b/drivers/misc/mediatek/base/power/eem_v2/mt6893/Makefile
+@@ -40,11 +40,11 @@ ifeq ($(PROJECT_DTB_NAMES),mediatek/k6893v1_64_cmd)
+ subdir-ccflags-y += -DMC50_LOAD
+ endif
+ 
+-ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES), "mediatek/mt6885_3gear")
++ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES), mediatek/mt6885_3gear)
+ ccflags-y += -DTRIGEAR_UPOWER
+ endif
+ 
+-ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES), "mediatek/mt6893")
++ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES), mediatek/mt6893)
+ ccflags-y += -DTRIGEAR_UPOWER
+ endif
+ 
+diff --git a/drivers/misc/mediatek/base/power/eemgpu_v2/Makefile b/drivers/misc/mediatek/base/power/eemgpu_v2/Makefile
+index 3c9b1ca11a4a..ed022df40c37 100644
+--- a/drivers/misc/mediatek/base/power/eemgpu_v2/Makefile
++++ b/drivers/misc/mediatek/base/power/eemgpu_v2/Makefile
+@@ -11,7 +11,7 @@
+ # GNU General Public License for more details.
+ #
+ export EEMGPU_ROOT_DIR ?= $(srctree)/drivers/misc/mediatek/base/power/eemgpu_v2
+-ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES),"mediatek/mt6885_3gear")
++ifeq ($(CONFIG_BUILD_ARM64_APPENDED_DTB_IMAGE_NAMES),mediatek/mt6885_3gear)
+ obj-y += mt6893/
+ else
+ ifeq ($(CONFIG_MACH_MT6893),y)
+diff --git a/drivers/misc/mediatek/base/power/mcdi/mcdi_v1/Makefile b/drivers/misc/mediatek/base/power/mcdi/mcdi_v1/Makefile
+index 90b1b788a296..c51f19e1d5da 100644
+--- a/drivers/misc/mediatek/base/power/mcdi/mcdi_v1/Makefile
++++ b/drivers/misc/mediatek/base/power/mcdi/mcdi_v1/Makefile
+@@ -22,7 +22,7 @@ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)$(CONFIG_MTK_TINYSYS_SSPM_PLT_S
+ 
+ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V2)),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v2/
+-else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v1/
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+diff --git a/drivers/misc/mediatek/base/power/ppm_v3/src/Makefile b/drivers/misc/mediatek/base/power/ppm_v3/src/Makefile
+index 184b0c56dca9..c1ae2a23cb9e 100644
+--- a/drivers/misc/mediatek/base/power/ppm_v3/src/Makefile
++++ b/drivers/misc/mediatek/base/power/ppm_v3/src/Makefile
+@@ -77,7 +77,7 @@ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)$(CONFIG_MTK_TINYSYS_SSPM_PLT_S
+ 
+ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V2)),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v2/
+-else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v1/
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+diff --git a/drivers/misc/mediatek/base/power/qos/Makefile b/drivers/misc/mediatek/base/power/qos/Makefile
+index b5c6a9c455c1..224759ed388d 100644
+--- a/drivers/misc/mediatek/base/power/qos/Makefile
++++ b/drivers/misc/mediatek/base/power/qos/Makefile
+@@ -11,7 +11,7 @@
+ # See http://www.gnu.org/licenses/gpl-2.0.html for more details.
+ #
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM),  "mt6785" "mt6853" "mt6768" "mt6885" "mt6893" "mt6873"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM),  mt6785 mt6853 mt6768 mt6885 mt6893 mt6873))
+ ifdef CONFIG_MTK_PLATFORM
+ ifeq ($(CONFIG_MACH_MT6781),y)
+ MTK_PLATFORM := mt6781
+@@ -32,7 +32,7 @@ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)$(CONFIG_MTK_TINYSYS_SSPM_PLT_S
+ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V2)),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v2/
+ obj-y += mtk_qos_ipi_v2.o
+-else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v1/
+ obj-y += mtk_qos_ipi.o
+ else
+diff --git a/drivers/misc/mediatek/base/power/swpm_v1/Makefile b/drivers/misc/mediatek/base/power/swpm_v1/Makefile
+index 259e8e34b552..bdbf32bc3d76 100644
+--- a/drivers/misc/mediatek/base/power/swpm_v1/Makefile
++++ b/drivers/misc/mediatek/base/power/swpm_v1/Makefile
+@@ -20,7 +20,7 @@ ccflags-y += \
+ ifeq ($(CONFIG_MTK_TINYSYS_SSPM_SUPPORT), y)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v2/
+-ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(CONFIG_MTK_TINYSYS_SSPM_VERSION)/
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(CONFIG_MTK_PLATFORM)/
+diff --git a/drivers/misc/mediatek/base/power/vcorefs_v3/Makefile b/drivers/misc/mediatek/base/power/vcorefs_v3/Makefile
+index 38805456137a..27c8a7d4dfec 100644
+--- a/drivers/misc/mediatek/base/power/vcorefs_v3/Makefile
++++ b/drivers/misc/mediatek/base/power/vcorefs_v3/Makefile
+@@ -26,7 +26,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/video/include/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/mmdvfs/
+ ccflags-y += -I$(srctree)/drivers/devfreq/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+-ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(CONFIG_MTK_TINYSYS_SSPM_VERSION)
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(MTK_PLATFORM)/
+diff --git a/drivers/misc/mediatek/cameraisp/dip/Makefile b/drivers/misc/mediatek/cameraisp/dip/Makefile
+index 8e0356353d2e..0af3fbc1c892 100644
+--- a/drivers/misc/mediatek/cameraisp/dip/Makefile
++++ b/drivers/misc/mediatek/cameraisp/dip/Makefile
+@@ -36,7 +36,7 @@ ifeq ($(CONFIG_MACH_MT6883),y)
+   MTK_DIP_COUNT := 2
+ endif
+ 
+-ifeq ($(CONFIG_MTK_CAMERA_ISP_VER),"isp6s")
++ifeq ($(CONFIG_MTK_CAMERA_ISP_VER),isp6s)
+ obj-$(CONFIG_MTK_CAMERA_ISP_DIP_SUPPORT) += isp_6s/
+ MTK_MSF_OFFSET := 1
+ endif
+diff --git a/drivers/misc/mediatek/cmdq/v2/Makefile b/drivers/misc/mediatek/cmdq/v2/Makefile
+index 8b636d5ca510..210e6747b3e1 100644
+--- a/drivers/misc/mediatek/cmdq/v2/Makefile
++++ b/drivers/misc/mediatek/cmdq/v2/Makefile
+@@ -61,7 +61,7 @@ ccflags-y += -DCMDQ_SPECIAL_ESD_PRIORITY
+ ccflags-y += -D_CMDQ_DISABLE_MARKER_
+ #ccflags-y += -DCMDQ_PROFILE_MMP
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt8167" "mt8173"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt8167 mt8173))
+ #ccflags-y += -DCMDQ_USE_LEGACY
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/cmdq/v2/inc/cmdq_sec_dr \
+              -I$(srctree)/drivers/misc/mediatek/cmdq/v2/inc/cmdq_sec_tl \
+@@ -82,7 +82,7 @@ obj-y += cmdq_mmp.o
+ obj-y += cmdq_mdp_common.o
+ obj-y += cmdq_prof.o
+ obj-y += cmdq_test.o
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt8167" "mt8173"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt8167 mt8173))
+ obj-y += cmdq_sec.o
+ else
+ obj-y += mtee/
+diff --git a/drivers/misc/mediatek/cmdq/v3/mt6885/Makefile b/drivers/misc/mediatek/cmdq/v3/mt6885/Makefile
+index 5df18e7b7233..54e218d2b6f7 100644
+--- a/drivers/misc/mediatek/cmdq/v3/mt6885/Makefile
++++ b/drivers/misc/mediatek/cmdq/v3/mt6885/Makefile
+@@ -18,7 +18,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/cmdq/v3 \
+              -I$(srctree)/drivers/misc/mediatek/m4u/$(MTK_PLATFORM) \
+              -I$(srctree)/drivers/iommu
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"MDP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),MDP)
+ ccflags-y += -DCMDQ_MDP_COLOR
+ endif
+ 
+diff --git a/drivers/misc/mediatek/connectivity/gps/Makefile b/drivers/misc/mediatek/connectivity/gps/Makefile
+index 50612588f93c..87a563b977af 100644
+--- a/drivers/misc/mediatek/connectivity/gps/Makefile
++++ b/drivers/misc/mediatek/connectivity/gps/Makefile
+@@ -77,7 +77,7 @@ GPS_DL_HAS_MOCK := n
+ GPS_DL_HAS_CONNINFRA_DRV := n
+ GPS_SRC_FOLDER := $(srctree)/drivers/misc/mediatek/connectivity/gps
+ 
+-ifeq ($(CONFIG_ARCH_MTK_PROJECT),"k6833v1_64_swrgo")
++ifeq ($(CONFIG_ARCH_MTK_PROJECT),k6833v1_64_swrgo)
+ ccflags-y += -DCONFIG_GPSL5_SUPPORT
+ ccflags-y += -DCONFIG_GPS_CTRL_LNA_SUPPORT
+ GPS_DRV_CONTROL_LNA := y
+@@ -216,7 +216,7 @@ else #Legacy drivers
+ WMT_SRC_FOLDER := $(srctree)/drivers/misc/mediatek/connectivity/common
+ 
+ ifeq ($(CONFIG_MTK_COMBO_CHIP),)
+-ifneq ($(filter "y",$(CONFIG_MTK_COMBO_CHIP_MT6620) $(CONFIG_MTK_COMBO_CHIP_MT6628) $(CONFIG_MTK_COMBO_CHIP_MT6630) $(CONFIG_MTK_COMBO_CHIP_MT6632) $(CONFIG_MTK_COMBO_CHIP_MT7668)),)
++ifneq ($(filter y,$(CONFIG_MTK_COMBO_CHIP_MT6620) $(CONFIG_MTK_COMBO_CHIP_MT6628) $(CONFIG_MTK_COMBO_CHIP_MT6630) $(CONFIG_MTK_COMBO_CHIP_MT6632) $(CONFIG_MTK_COMBO_CHIP_MT7668)),)
+         ccflags-y += -DSOC_CO_CLOCK_FLAG=0
+         ccflags-y += -DWMT_CREATE_NODE_DYNAMIC=0
+         ccflags-y += -DREMOVE_MK_NODE=1
+@@ -230,7 +230,7 @@ ccflags-y += -I$(WMT_SRC_FOLDER)/common_main/$(MTK_PLATFORM)/include
+ 
+ endif
+ else
+-ifneq ($(filter "CONSYS_%",$(CONFIG_MTK_COMBO_CHIP)),)
++ifneq ($(filter CONSYS_%,$(CONFIG_MTK_COMBO_CHIP)),)
+         ccflags-y += -DSOC_CO_CLOCK_FLAG=1
+         ccflags-y += -DWMT_CREATE_NODE_DYNAMIC=1
+         ccflags-y += -DREMOVE_MK_NODE=0
+@@ -261,7 +261,7 @@ ifeq ($(CONFIG_MTK_CONN_MT3337_CHIP_SUPPORT),y)
+         $(MODULE_NAME)-objs += gps_stp/gps_mt3337.o
+ else
+         $(MODULE_NAME)-objs += gps_stp/stp_chrdev_gps.o
+-ifeq ($(CONFIG_ARCH_MTK_PROJECT),"k6833v1_64_swrgo")
++ifeq ($(CONFIG_ARCH_MTK_PROJECT),k6833v1_64_swrgo)
+         $(MODULE_NAME)-objs += gps_stp/stp_chrdev_gps2.o
+ endif
+ ifeq ($(CONFIG_MACH_MT6833),y)
+diff --git a/drivers/misc/mediatek/dramc/Makefile b/drivers/misc/mediatek/dramc/Makefile
+index b7e449db4030..92011384318f 100644
+--- a/drivers/misc/mediatek/dramc/Makefile
++++ b/drivers/misc/mediatek/dramc/Makefile
+@@ -14,7 +14,7 @@
+ MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/dramc/$(MTK_PLATFORM)
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6768" "mt6739" "mt6785"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6768 mt6739 mt6785))
+ obj-$(CONFIG_MTK_DRAMC) := dramc.o mtk_lastdramc.o mtk_memtest.o mtk_rshmoo.o
+ obj-$(CONFIG_MTK_DRAMC) += $(subst ",,$(CONFIG_MTK_PLATFORM))/
+ else
+diff --git a/drivers/misc/mediatek/ext_disp/Makefile b/drivers/misc/mediatek/ext_disp/Makefile
+index 112493ae611d..226e37f1a9ae 100644
+--- a/drivers/misc/mediatek/ext_disp/Makefile
++++ b/drivers/misc/mediatek/ext_disp/Makefile
+@@ -11,14 +11,14 @@
+ # GNU General Public License for more details.
+ #
+ 
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/ext_disp/common/test/Makefile b/drivers/misc/mediatek/ext_disp/common/test/Makefile
+index 2d13de93bcdf..8ae110710078 100644
+--- a/drivers/misc/mediatek/ext_disp/common/test/Makefile
++++ b/drivers/misc/mediatek/ext_disp/common/test/Makefile
+@@ -43,7 +43,7 @@ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/mmp/
+ ccflags-y += -I$(srctree)/drivers/staging/android/ion \
+              -I$(srctree)/drivers/staging/android/ion/mtk
+ 
+-ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), "MT8193")
++ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), MT8193)
+ ccflags-y +=	-DHDMI_MT8193_SUPPORT
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/hdmi/mt8193/
+ endif
+diff --git a/drivers/misc/mediatek/ext_disp/mt6885/Makefile b/drivers/misc/mediatek/ext_disp/mt6885/Makefile
+index 58a15b5d4817..e152d835ca8f 100644
+--- a/drivers/misc/mediatek/ext_disp/mt6885/Makefile
++++ b/drivers/misc/mediatek/ext_disp/mt6885/Makefile
+@@ -42,15 +42,15 @@ endif
+ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/m4u/$(MTK_PLATFORM)
+ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/mmp/
+ 
+-ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), "MT8193")
++ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), MT8193)
+ ccflags-y +=	-DHDMI_MT8193_SUPPORT
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/hdmi/mt8193/
+ endif
+ 
+-ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), "Sii8348")
++ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), Sii8348)
+ ccflags-y +=	-DSII8348_SUPPORT
+ endif
+-ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), "ANX7805")
++ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), ANX7805)
+ ccflags-y +=	-DANX7805_SUPPORT
+ endif
+ 
+diff --git a/drivers/misc/mediatek/ext_disp/mt6885/test/Makefile b/drivers/misc/mediatek/ext_disp/mt6885/test/Makefile
+index 753f450296d7..2739be22603f 100644
+--- a/drivers/misc/mediatek/ext_disp/mt6885/test/Makefile
++++ b/drivers/misc/mediatek/ext_disp/mt6885/test/Makefile
+@@ -37,7 +37,7 @@ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/mmp/
+ ccflags-y += -I$(srctree)/drivers/staging/android/ion \
+              -I$(srctree)/drivers/staging/android/ion/mtk
+ 
+-ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), "MT8193")
++ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), MT8193)
+ ccflags-y +=	-DHDMI_MT8193_SUPPORT
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/hdmi/mt8193/
+ endif
+diff --git a/drivers/misc/mediatek/jpeg/Makefile b/drivers/misc/mediatek/jpeg/Makefile
+index d9d5455b78d0..a3fbe3838e63 100644
+--- a/drivers/misc/mediatek/jpeg/Makefile
++++ b/drivers/misc/mediatek/jpeg/Makefile
+@@ -14,7 +14,7 @@
+ # drivers/image/jpeg/Makefile
+ 
+ # use common driver
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6757" "mt6799" "kiboplus" "mt6759" "mt6763" "mt6758" "mt6739" "mt6765" "mt6761" "mt8163" "mt8173" "mt6779" "mt6768" "mt6767" "mt6771" "mt6785" "mt8168" "mt6885" "mt6893"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6757 mt6799 kiboplus mt6759 mt6763 mt6758 mt6739 mt6765 mt6761 mt8163 mt8173 mt6779 mt6768 mt6767 mt6771 mt6785 mt8168 mt6885 mt6893))
+   # new chip use v2 driver
+   obj-y += v2/
+ endif
+diff --git a/drivers/misc/mediatek/m4u/Makefile b/drivers/misc/mediatek/m4u/Makefile
+index 73f420911e4a..ae9f228e57b8 100644
+--- a/drivers/misc/mediatek/m4u/Makefile
++++ b/drivers/misc/mediatek/m4u/Makefile
+@@ -19,16 +19,16 @@ $(info M4U platform folder:$(CONFIG_MTK_PLATFORM))
+ obj-y += $(subst ",,$(CONFIG_MTK_PLATFORM))/
+ 
+ #version code
+-ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), "mt6761" "mt6765" "mt6739" "mt6768"))
++ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), mt6761 mt6765 mt6739 mt6768))
+     $(info M4U version:2.0)
+     obj-y += 2.0/
+-else ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), "mt6779" "mt6785"))
++else ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), mt6779 mt6785))
+     $(info M4U version:3.2)
+     obj-y += 3.2/
+-else ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), "mt6771"))
++else ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), mt6771))
+     $(info M4U version:2.4)
+     obj-y += 2.4/
+-else ifeq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), "mt8173"))
++else ifeq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), mt8173))
+     $(error M4U error: platform error)
+ endif
+ 
+diff --git a/drivers/misc/mediatek/mdp/Makefile b/drivers/misc/mediatek/mdp/Makefile
+index d551a0c383a2..ab7e1a9b0729 100644
+--- a/drivers/misc/mediatek/mdp/Makefile
++++ b/drivers/misc/mediatek/mdp/Makefile
+@@ -48,7 +48,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/smi/ \
+ 
+ ccflags-$(CONFIG_MTK_CMDQ_MBOX_EXT) += -I$(srctree)/drivers/misc/mediatek/cmdq/mailbox/
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6761" "mt6765" "mt6771" "mt6779" "mt6781" "mt6785" "mt6877" "mt6893" "mt6833" "mt6739" "mt6768" "mt6853" "mt6885" "mt6873"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6761 mt6765 mt6771 mt6779 mt6781 mt6785 mt6877 mt6893 mt6833 mt6739 mt6768 mt6853 mt6885 mt6873))
+ 	ccflags-y += -I$(srctree)/drivers/staging/android/mtk_ion \
+ 		-I$(srctree)/drivers/staging/android/mtk_ion/mtk
+ else
+@@ -57,11 +57,11 @@ else
+ endif
+ 
+ ifeq ($(CONFIG_MTK_CMDQ_V3),y)
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6739" "mt6768" "mt6771" "mt8168" "mt6785" "mt6761" "mt6765" "mt6779"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6739 mt6768 mt6771 mt8168 mt6785 mt6761 mt6765 mt6779))
+ 	ccflags-y += -I$(srctree)/drivers/misc/mediatek/cmdq/v3/ \
+ 		-I$(srctree)/drivers/misc/mediatek/cmdq/v3/$(MTK_PLATFORM)
+ endif
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt8167" "mt6761" "mt6765" "mt6779"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt8167 mt6761 mt6765 mt6779))
+ 	ccflags-y += -I$(srctree)/drivers/misc/mediatek/cmdq/v2/ \
+ 		-I$(srctree)/drivers/misc/mediatek/cmdq/v2/$(MTK_PLATFORM)
+ endif
+diff --git a/drivers/misc/mediatek/mdp/mt6853/Makefile b/drivers/misc/mediatek/mdp/mt6853/Makefile
+index 554f5f010012..ee413bd4200f 100644
+--- a/drivers/misc/mediatek/mdp/mt6853/Makefile
++++ b/drivers/misc/mediatek/mdp/mt6853/Makefile
+@@ -22,7 +22,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/mdp \
+ 
+ ccflags-$(CONFIG_MTK_CMDQ_MBOX_EXT) += -I$(srctree)/drivers/misc/mediatek/cmdq/mailbox/
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"MDP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),MDP)
+ ccflags-y += -DCMDQ_MDP_COLOR
+ endif
+ 
+diff --git a/drivers/misc/mediatek/mdp/mt6885/Makefile b/drivers/misc/mediatek/mdp/mt6885/Makefile
+index 554f5f010012..ee413bd4200f 100644
+--- a/drivers/misc/mediatek/mdp/mt6885/Makefile
++++ b/drivers/misc/mediatek/mdp/mt6885/Makefile
+@@ -22,7 +22,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/mdp \
+ 
+ ccflags-$(CONFIG_MTK_CMDQ_MBOX_EXT) += -I$(srctree)/drivers/misc/mediatek/cmdq/mailbox/
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"MDP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),MDP)
+ ccflags-y += -DCMDQ_MDP_COLOR
+ endif
+ 
+diff --git a/drivers/misc/mediatek/mdp/mt6893/Makefile b/drivers/misc/mediatek/mdp/mt6893/Makefile
+index 554f5f010012..ee413bd4200f 100644
+--- a/drivers/misc/mediatek/mdp/mt6893/Makefile
++++ b/drivers/misc/mediatek/mdp/mt6893/Makefile
+@@ -22,7 +22,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/mdp \
+ 
+ ccflags-$(CONFIG_MTK_CMDQ_MBOX_EXT) += -I$(srctree)/drivers/misc/mediatek/cmdq/mailbox/
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"MDP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),MDP)
+ ccflags-y += -DCMDQ_MDP_COLOR
+ endif
+ 
+diff --git a/drivers/misc/mediatek/mmdvfs/Makefile b/drivers/misc/mediatek/mmdvfs/Makefile
+index 5687794907b4..0a67821b87fb 100644
+--- a/drivers/misc/mediatek/mmdvfs/Makefile
++++ b/drivers/misc/mediatek/mmdvfs/Makefile
+@@ -34,7 +34,7 @@ obj-y += swpm_me.o
+ FORCE_STEP0 := true
+ SKIP_SMI_CONFIG := true
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6771))
+ ccflags-y += -DDYNAMIC_DISP_HRT
+ SUPPORT_USE_DDR_TYPE := true
+ SUPPORT_MMP := true
+@@ -52,14 +52,14 @@ SKIP_SMI_CONFIG := false
+ QOS_BOUND_DETECT := true
+ ccflags-y += -DCHECK_OSTD_UPDATE
+ MTK_FREQ_HOPPING := true
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6768"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6768))
+ ccflags-y += -DSMI_TAL
+ SUPPORT_MMP := true
+ FORCE_STEP0 := false
+ BUILD_MMDVFS_PMQOS := true
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6739"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6739))
+ BUILD_MMDVFS_PMQOS := true
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6785"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6785))
+ ifeq ($(CONFIG_MACH_MT6781),y)
+ BUILD_MMDVFS_PURE := true
+ BUILD_MMQOS := true
+@@ -76,7 +76,7 @@ SKIP_SMI_CONFIG := false
+ QOS_BOUND_DETECT := true
+ FORCE_STEP0 := false
+ ccflags-y += -DCHECK_VOLTAGE
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6885" "mt6893"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6885 mt6893))
+ BUILD_MMDVFS := true
+ HRT_MECHANISM := true
+ BLOCKING_MECHANISM := true
+@@ -86,7 +86,7 @@ QOS_BOUND_DETECT := true
+ FORCE_STEP0 := false
+ ccflags-y += -DCHECK_VOLTAGE
+ ccflags-y += -DPMQOS_USE_IOMMU_PORT
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6873"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6873))
+ BUILD_MMDVFS := true
+ HRT_MECHANISM := true
+ BLOCKING_MECHANISM := true
+@@ -97,11 +97,11 @@ ccflags-y += -DPMQOS_USE_IOMMU_PORT
+ FORCE_STEP0 := false
+ ccflags-y += -DCHECK_VOLTAGE
+ ccflags-y += -DCHECK_OSTD_UPDATE
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6761"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6761))
+ SUPPORT_MMP := true
+ FORCE_STEP0 := false
+ BUILD_MMDVFS := true
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6779"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6779))
+ SUPPORT_MMP := true
+ FORCE_STEP0 := false
+ BUILD_MMDVFS := true
+@@ -111,7 +111,7 @@ MMDVFS_LIMIT := true
+ SKIP_SMI_CONFIG := false
+ QOS_BOUND_DETECT := true
+ #ccflags-y += -DCHECK_VOLTAGE #Should be enabled when gki complete
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6765"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6765))
+ SUPPORT_MMP := true
+ FORCE_STEP0 := false
+ BUILD_MMDVFS := true
+@@ -127,7 +127,7 @@ SKIP_SMI_CONFIG := false
+ QOS_BOUND_DETECT := true
+ ccflags-y += -DCHECK_OSTD_UPDATE
+ MTK_FREQ_HOPPING := true
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6853"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6853))
+ BUILD_MMDVFS_PMQOS := true
+ SUPPORT_MMP := true
+ ccflags-y += -DPMQOS_USE_IOMMU_PORT
+diff --git a/drivers/misc/mediatek/perf_common/Makefile b/drivers/misc/mediatek/perf_common/Makefile
+index 0e71b875bcc0..5123369c8c5c 100644
+--- a/drivers/misc/mediatek/perf_common/Makefile
++++ b/drivers/misc/mediatek/perf_common/Makefile
+@@ -18,7 +18,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/dramc/$(MTK_PLATFORM)/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/vcorefs_v3/
+ ccflags-y += -I$(srctree)/drivers/devfreq/
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6768" "mt6781" "mt6785" "mt6833" "mt6853" "mt6877" "mt6885" "mt6893"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6768 mt6781 mt6785 mt6833 mt6853 mt6877 mt6885 mt6893))
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/qos/$(MTK_PLATFORM)/
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/qos/
+diff --git a/drivers/misc/mediatek/performance/boost_ctrl/cpu_ctrl/Makefile b/drivers/misc/mediatek/performance/boost_ctrl/cpu_ctrl/Makefile
+index 3d70216b137c..a1c534718b96 100644
+--- a/drivers/misc/mediatek/performance/boost_ctrl/cpu_ctrl/Makefile
++++ b/drivers/misc/mediatek/performance/boost_ctrl/cpu_ctrl/Makefile
+@@ -16,7 +16,7 @@ obj-y += cpu_ctrl.o
+ else
+ 
+ # no CONFIG_MTK_PPM but specific lagacy platform
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6761" "mt6765" "mt6768" "mt6873" "mt6885" "mt6893" "mt6771" "mt6785" "mt6853" "mt6739"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6761 mt6765 mt6768 mt6873 mt6885 mt6893 mt6771 mt6785 mt6853 mt6739))
+ ifeq ($(CONFIG_MTK_GKI_COMPAT),y)
+ obj-y += cpu_ctrl_dummy.o
+ else
+diff --git a/drivers/misc/mediatek/performance/boost_ctrl/dram_ctrl/Makefile b/drivers/misc/mediatek/performance/boost_ctrl/dram_ctrl/Makefile
+index cf8395670b45..f611ab91d14f 100644
+--- a/drivers/misc/mediatek/performance/boost_ctrl/dram_ctrl/Makefile
++++ b/drivers/misc/mediatek/performance/boost_ctrl/dram_ctrl/Makefile
+@@ -13,14 +13,14 @@
+ 
+ #DRAM_CONTROLLER
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6739" "mt6763"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6739 mt6763))
+ 	ccflags-y += \
+ 		-DVCORE_DVFS_OPP_SUPPORT
+ else
+ 	ccflags-y += \
+ 		-DMTK_QOS_SUPPORT
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6771))
+ 	ccflags-y += \
+ 		-DMTK_QOS_EMI_OPP
+ endif # ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
+diff --git a/drivers/misc/mediatek/pmic/mt6358/v1/Makefile b/drivers/misc/mediatek/pmic/mt6358/v1/Makefile
+index 8f2f6dcfdcfa..013ff6987d51 100644
+--- a/drivers/misc/mediatek/pmic/mt6358/v1/Makefile
++++ b/drivers/misc/mediatek/pmic/mt6358/v1/Makefile
+@@ -16,7 +16,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/mt6781/
+ obj-y += pmic_ipi_v2.o
+ else
+ #ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+-ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(CONFIG_MTK_TINYSYS_SSPM_VERSION)/
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(MTK_PLATFORM)/
+diff --git a/drivers/misc/mediatek/pmic/mt6359/v1/Makefile b/drivers/misc/mediatek/pmic/mt6359/v1/Makefile
+index 1c85f74a3b9e..a763d2f44a76 100644
+--- a/drivers/misc/mediatek/pmic/mt6359/v1/Makefile
++++ b/drivers/misc/mediatek/pmic/mt6359/v1/Makefile
+@@ -11,7 +11,7 @@ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include
+ ifeq ($(CONFIG_MTK_TINYSYS_SSPM_SUPPORT), y)
+ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V2)),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v2
+-else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/$(CONFIG_MTK_TINYSYS_SSPM_VERSION)
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm
+diff --git a/drivers/misc/mediatek/pseudo_m4u/Makefile b/drivers/misc/mediatek/pseudo_m4u/Makefile
+index 81213da6d6fc..5befd7b0fcad 100644
+--- a/drivers/misc/mediatek/pseudo_m4u/Makefile
++++ b/drivers/misc/mediatek/pseudo_m4u/Makefile
+@@ -47,7 +47,7 @@ endif
+ ccflags-y += -I$(srctree)/drivers/iommu
+ ccflags-y += -I$(srctree)/arch/arm/include
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/geniezone/public
+-ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), "mt6761" "mt6758" "mt6779" "mt6768" "mt6785" "mt6885" "mt6873" "mt6893" "mt6853" "mt6877"))
++ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), mt6761 mt6758 mt6779 mt6768 mt6785 mt6885 mt6873 mt6893 mt6853 mt6877))
+ obj-y += pseudo_m4u_v2.o pseudo_m4u_debug.o
+ ifeq ($(CONFIG_MTK_TEE_GP_SUPPORT),y)
+ ifneq (,$(filter y_n, $(CONFIG_MTK_SEC_VIDEO_PATH_SUPPORT)_$(CONFIG_MTK_SVP_ON_MTEE_SUPPORT)))
+diff --git a/drivers/misc/mediatek/qos/Makefile b/drivers/misc/mediatek/qos/Makefile
+index 6d3055da1c0a..a89dfd1e6905 100644
+--- a/drivers/misc/mediatek/qos/Makefile
++++ b/drivers/misc/mediatek/qos/Makefile
+@@ -1,5 +1,5 @@
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM),  "mt6785" "mt6853" "mt6768" "mt6885" "mt6893" "mt6873"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM),  mt6785 mt6853 mt6768 mt6885 mt6893 mt6873))
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+ 
+diff --git a/drivers/misc/mediatek/sensor/1.0/step_counter/Makefile b/drivers/misc/mediatek/sensor/1.0/step_counter/Makefile
+index ef0fd49a851a..78cecfee5277 100644
+--- a/drivers/misc/mediatek/sensor/1.0/step_counter/Makefile
++++ b/drivers/misc/mediatek/sensor/1.0/step_counter/Makefile
+@@ -18,6 +18,6 @@ obj-$(CONFIG_MTK_SENSOR_SUPPORT)	+= step_counter.o
+ 
+ obj-$(CONFIG_MTK_STEPSIGNHUB)		+=	stepsignhub/
+ 
+-ifeq ($(CONFIG_CUSTOM_KERNEL_STEP_COUNTER),"OTHER_VENDOR")
++ifeq ($(CONFIG_CUSTOM_KERNEL_STEP_COUNTER),OTHER_VENDOR)
+ obj-y += other_vendor/
+ endif
+diff --git a/drivers/misc/mediatek/smi/Makefile b/drivers/misc/mediatek/smi/Makefile
+index 2f39e54b8ae4..a65815d5dfd1 100644
+--- a/drivers/misc/mediatek/smi/Makefile
++++ b/drivers/misc/mediatek/smi/Makefile
+@@ -14,11 +14,11 @@
+ ifneq ($(CONFIG_MTK_SMI_VARIANT),y)
+ 
+ ifeq ($(CONFIG_MACH_MT6833),y)
+-SMI_PLATFORM := "mt6833"
++SMI_PLATFORM := mt6833
+ else ifeq ($(CONFIG_MACH_MT6877),y)
+-SMI_PLATFORM := "mt6877"
++SMI_PLATFORM := mt6877
+ else ifeq ($(CONFIG_MACH_MT6781),y)
+-SMI_PLATFORM := "mt6781"
++SMI_PLATFORM := mt6781
+ else
+ SMI_PLATFORM := $(CONFIG_MTK_PLATFORM)
+ endif
+@@ -44,7 +44,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/freqhopping/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/freqhopping/$(CONFIG_MTK_PLATFORM)
+ ccflags-y += -I$(srctree)/drivers/gpu/mediatek/mt-plat
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6739"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6739))
+ ccflags-y += -DSMI_ZIO
+ ccflags-y += -DMMDVFS_HOOK
+ ccflags-y += -DVCORE_READY
+@@ -52,7 +52,7 @@ ccflags-y += -I$(srctree)/drivers/clk/mediatek
+ obj-y += mmdvfs_mgr_v3.o
+ obj-y += mmdvfs_profile_adaptor.o
+ obj-y += mmdvfs_mgr_util.o
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6761"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6761))
+ ccflags-y += -DSMI_MER
+ ccflags-y += -DMMDVFS_HOOK
+ ccflags-y += -DMMDVFS_QOS_SUPPORT
+@@ -60,7 +60,7 @@ ccflags-y += -I$(srctree)/drivers/clk/mediatek
+ obj-y += mmdvfs_mgr_v3.o
+ obj-y += mmdvfs_profile_adaptor.o
+ obj-y += mmdvfs_mgr_util.o
+-else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
++else ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6771))
+ ccflags-y += -DSMI_SYL
+ ccflags-y += -DDYNAMIC_DISP_HRT
+ ccflags-y += -DMMDVFS_HOOK
+@@ -79,11 +79,11 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/emi/$(MTK_PLATFORM)/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/emi/submodule/
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6873" "mt6885"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6873 mt6885))
+ ccflags-y += -DSMI_5G
+ endif
+ 
+-ifneq (,$(filter $(SMI_PLATFORM), "mt6873" "mt6885" "mt6853" "mt6833" "mt6877" "mt6781"))
++ifneq (,$(filter $(SMI_PLATFORM), mt6873 mt6885 mt6853 mt6833 mt6877 mt6781))
+ ccflags-y += -DSMI_SSPM
+ ccflags-y += -DPMQOS_USE_IOMMU_PORT
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v2/
+@@ -95,7 +95,7 @@ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6739" "mt6771"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6739 mt6771))
+ ccflags-y += -DSMI_CCF_NO_DUMP
+ endif
+ 
+diff --git a/drivers/misc/mediatek/sspm/Makefile b/drivers/misc/mediatek/sspm/Makefile
+index 2e9404083511..a2e28cbe42b0 100644
+--- a/drivers/misc/mediatek/sspm/Makefile
++++ b/drivers/misc/mediatek/sspm/Makefile
+@@ -6,7 +6,7 @@ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V2)),)
+ 
+ obj-$(CONFIG_MTK_TINYSYS_SSPM_V2) += v2/
+ 
+-else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ 
+ obj-y += $(subst ",,$(CONFIG_MTK_TINYSYS_SSPM_VERSION))/
+ 
+diff --git a/drivers/misc/mediatek/thermal/common/coolers/Makefile b/drivers/misc/mediatek/thermal/common/coolers/Makefile
+index eb9488b59541..8641a73987f4 100644
+--- a/drivers/misc/mediatek/thermal/common/coolers/Makefile
++++ b/drivers/misc/mediatek/thermal/common/coolers/Makefile
+@@ -50,7 +50,7 @@ ccflags-y  += -I$(src)
+ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)$(CONFIG_MTK_TINYSYS_SSPM_PLT_SUPPORT)),)
+ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V2)),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v2/
+-else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v1/
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+@@ -84,7 +84,7 @@ endif
+ 
+ obj-y += mtk_ta.o
+ 
+-ifneq (,$(filter $(CONFIG_MTK_LEGACY_THERMAL_PLATFORM), "mt6779"))
++ifneq (,$(filter $(CONFIG_MTK_LEGACY_THERMAL_PLATFORM), mt6779))
+ ccflags-y  += -I$(srctree)/drivers/misc/mediatek/mmdvfs/
+ 
+ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
+@@ -102,7 +102,7 @@ obj-$(CONFIG_THERMAL) += mtk_cooler_VR_FPS.o
+ obj-$(CONFIG_THERMAL) += mtk_cooler_ISP.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6761"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6761))
+ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
+     obj-$(CONFIG_THERMAL) += mtk_cooler_mutt.o
+ endif
+@@ -116,7 +116,7 @@ obj-$(CONFIG_THERMAL) += mtk_cooler_sysrst.o
+ obj-$(CONFIG_THERMAL) += mtk_cooler_VR_FPS.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6785"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6785))
+ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
+     obj-$(CONFIG_THERMAL) += mtk_cooler_mutt.o
+ endif
+@@ -131,7 +131,7 @@ obj-$(CONFIG_THERMAL) += mtk_cooler_sysrst.o
+ obj-$(CONFIG_THERMAL) += mtk_cooler_VR_FPS.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6765"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6765))
+ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
+     obj-$(CONFIG_THERMAL) += mtk_cooler_mutt.o
+ endif
+@@ -146,7 +146,7 @@ obj-$(CONFIG_THERMAL) += mtk_cooler_sysrst.o
+ obj-$(CONFIG_THERMAL) += mtk_cooler_VR_FPS.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6739" "mt6768"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6739 mt6768))
+ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
+     obj-$(CONFIG_THERMAL) += mtk_cooler_mutt.o
+ endif
+@@ -169,7 +169,7 @@ obj-$(CONFIG_THERMAL) += mtk_cooler_sysrst.o
+ obj-$(CONFIG_THERMAL) += mtk_cooler_VR_FPS.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM),  "mt6873" "mt6785"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM),  mt6873 mt6785))
+ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
+     obj-$(CONFIG_THERMAL) += mtk_cooler_mutt_gen97.o
+ endif
+@@ -192,7 +192,7 @@ obj-$(CONFIG_THERMAL) += mtk_cooler_sysrst.o
+ obj-$(CONFIG_THERMAL) += mtk_cooler_VR_FPS.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6885"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6885))
+ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
+     obj-$(CONFIG_THERMAL) += mtk_cooler_mutt_gen97.o
+ endif
+@@ -214,7 +214,7 @@ obj-$(CONFIG_THERMAL) += mtk_cooler_dtm.o
+ obj-$(CONFIG_THERMAL) += mtk_cooler_sysrst.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6771))
+ ifeq ($(CONFIG_MTK_THERMAL_PA_VIA_ATCMD),y)
+     obj-$(CONFIG_THERMAL) += mtk_cooler_mutt.o
+ endif
+@@ -239,7 +239,7 @@ obj-$(CONFIG_THERMAL) += mtk_cooler_sysrst.o
+ obj-$(CONFIG_THERMAL) += mtk_cooler_VR_FPS.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6853"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6853))
+ #obj-$(CONFIG_THERMAL) += mtk_cooler_fps.o
+ ifeq ($(CONFIG_MTK_PUMP_EXPRESS_PLUS_30_SUPPORT),y)
+ 	#obj-$(CONFIG_THERMAL) += mtk_cooler_bcct_v1.o
+diff --git a/drivers/misc/mediatek/thermal/common/thermal_zones/Makefile b/drivers/misc/mediatek/thermal/common/thermal_zones/Makefile
+index f10a62275fe9..b5d431ebad45 100644
+--- a/drivers/misc/mediatek/thermal/common/thermal_zones/Makefile
++++ b/drivers/misc/mediatek/thermal/common/thermal_zones/Makefile
+@@ -52,7 +52,7 @@ ccflags-y  += -I$(srctree)/drivers/misc/mediatek/mcupm/$(PDIR)
+ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_SUPPORT)$(CONFIG_MTK_TINYSYS_SSPM_PLT_SUPPORT)),)
+ ifneq ($(strip $(CONFIG_MTK_TINYSYS_SSPM_V2)),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v2/
+-else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),"")
++else ifneq ($(CONFIG_MTK_TINYSYS_SSPM_VERSION),)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/v1/
+ else
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/sspm/
+@@ -72,7 +72,7 @@ ifeq ($(CONFIG_MACH_MT6877),y)
+ ccflags-y  += -I$(srctree)/drivers/misc/mediatek/mcupm/mt6853/
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_LEGACY_THERMAL_PLATFORM), "mt6779"))
++ifneq (,$(filter $(CONFIG_MTK_LEGACY_THERMAL_PLATFORM), mt6779))
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_bts.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_btsmdpa.o
+@@ -93,7 +93,7 @@ obj-$(CONFIG_THERMAL) += mtk_ts_imgsensor.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_dctm.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6739"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6739))
+ #obj-$(CONFIG_THERMAL) += mtk_ts_abb.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+@@ -124,7 +124,7 @@ endif
+ 
+ 
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6785"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6785))
+ 
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+@@ -140,7 +140,7 @@ obj-$(CONFIG_THERMAL) += mtk_ts_charger_v1.o
+ 
+ 
+ ifneq ($(CONFIG_MTK_COMBO_WIFI),)
+-ifneq ($(filter "MT76%", $(CONFIG_MTK_COMBO_CHIP)),)
++ifneq ($(filter MT76%, $(CONFIG_MTK_COMBO_CHIP)),)
+     obj-$(CONFIG_THERMAL) += mtk_ts_wmt_766x.o
+ else
+     obj-$(CONFIG_THERMAL) += mtk_ts_wmt.o
+@@ -151,7 +151,7 @@ obj-$(CONFIG_THERMAL) += mtk_tsAll.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_imgsensor.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6761"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6761))
+ 
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+@@ -181,7 +181,7 @@ obj-$(CONFIG_THERMAL) += mtk_tsAll.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_imgsensor.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_dctm.o
+ endif
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6765"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6765))
+ 
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+@@ -211,7 +211,7 @@ obj-$(CONFIG_THERMAL) += mtk_tsAll.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_imgsensor.o
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6768"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6768))
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+ obj-$(CONFIG_THERMAL) += mtk_ts_bts.o
+@@ -238,7 +238,7 @@ ifneq ($(CONFIG_MTK_BIF_SUPPORT),)
+ endif
+ endif
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6853"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6853))
+ 
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+@@ -283,7 +283,7 @@ endif
+ endif
+ 
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6885"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6885))
+ 
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+@@ -306,7 +306,7 @@ endif
+ obj-$(CONFIG_THERMAL) += mtk_tsAll.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_imgsensor.o
+ endif
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6873"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6873))
+ 
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+@@ -330,7 +330,7 @@ obj-$(CONFIG_THERMAL) += mtk_ts_imgsensor.o
+ endif
+ 
+ 
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6771"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6771))
+ #obj-$(CONFIG_THERMAL) += mtk_ts_abb.o
+ obj-$(CONFIG_THERMAL) += mtk_ts_battery.o
+ 
+diff --git a/drivers/misc/mediatek/video/Makefile b/drivers/misc/mediatek/video/Makefile
+index ecf91662d06d..a3d1e1785d86 100644
+--- a/drivers/misc/mediatek/video/Makefile
++++ b/drivers/misc/mediatek/video/Makefile
+@@ -16,14 +16,14 @@ subdir-ccflags-y += -Wno-error
+ #
+ #
+ ################################################################################
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/IPv1/Makefile b/drivers/misc/mediatek/video/common/IPv1/Makefile
+index 5d97a440308e..1310ebeb38bb 100644
+--- a/drivers/misc/mediatek/video/common/IPv1/Makefile
++++ b/drivers/misc/mediatek/video/common/IPv1/Makefile
+@@ -17,14 +17,14 @@
+ #
+ ################################################################################
+ 
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+@@ -42,7 +42,7 @@ ccflags-y += \
+ 				-I$(srctree)/drivers/misc/mediatek/ext_disp/$(MTK_PLATFORM) \
+ 				-I$(srctree)/drivers/staging/android/ion
+ 
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	ccflags-y += -I$(srctree)/drivers/misc/mediatek/m4u/mt6761
+ else
+ 	ccflags-y += -I$(srctree)/drivers/misc/mediatek/m4u/$(MTK_PLATFORM)
+diff --git a/drivers/misc/mediatek/video/common/Makefile b/drivers/misc/mediatek/video/common/Makefile
+index f812a32f0a3a..aa1771349f70 100644
+--- a/drivers/misc/mediatek/video/common/Makefile
++++ b/drivers/misc/mediatek/video/common/Makefile
+@@ -25,14 +25,14 @@
+ #####################################
+ # MT67xx chipset group
+ CMDQ_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+@@ -106,7 +106,7 @@ endif
+ 
+ subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/mmp/
+ 
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/m4u/mt6761
+ else
+ 	subdir-ccflags-y += -I$(srctree)/drivers/misc/mediatek/m4u/$(MTK_PLATFORM)
+diff --git a/drivers/misc/mediatek/video/common/aal30/Makefile b/drivers/misc/mediatek/video/common/aal30/Makefile
+index ae16faf6e13b..6f98ed3ab1aa 100644
+--- a/drivers/misc/mediatek/video/common/aal30/Makefile
++++ b/drivers/misc/mediatek/video/common/aal30/Makefile
+@@ -12,14 +12,14 @@
+ #
+ 
+ CMDQ_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/color20/Makefile b/drivers/misc/mediatek/video/common/color20/Makefile
+index e064df42267d..ab796d4c8759 100644
+--- a/drivers/misc/mediatek/video/common/color20/Makefile
++++ b/drivers/misc/mediatek/video/common/color20/Makefile
+@@ -12,14 +12,14 @@
+ #
+ 
+ CMDQ_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+@@ -33,7 +33,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/video/include/ \
+ 
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/video/$(MTK_PLATFORM)/dispsys
+ 
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	ccflags-y += -I$(srctree)/drivers/misc/mediatek/m4u/mt6761
+ else
+ 	ccflags-y += -I$(srctree)/drivers/misc/mediatek/m4u/$(MTK_PLATFORM)
+@@ -56,9 +56,9 @@ endif
+ 
+ obj-y += ddp_color.o
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"MDP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),MDP)
+     ccflags-y += -DDISP_COLOR_OFF
+-else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"OFF")
++else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),OFF)
+     ccflags-y += -DDISP_COLOR_OFF
+ endif
+ 
+@@ -103,17 +103,17 @@ ifeq (y, $(filter y, $(CONFIG_MACH_MT6797) $(CONFIG_MACH_MT6799) \
+     ccflags-y += -DSUPPORT_ULTRA_RESOLUTION
+ endif
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"MDP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),MDP)
+     ccflags-y += -DMDP_COLOR_ON
+-else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"DISP_MDP")
++else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),DISP_MDP)
+     ccflags-y += -DDISP_MDP_COLOR_ON
+-else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"DISP")
++else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),DISP)
+     ccflags-y += -DDISP_COLOR_ON
+ endif
+ 
+-ifeq ($(strip $(CONFIG_MTK_LCM_PHYSICAL_ROTATION)),"180")
++ifeq ($(strip $(CONFIG_MTK_LCM_PHYSICAL_ROTATION)),180)
+     ccflags-y += -DLCM_PHYSICAL_ROTATION_180
+-else ifeq ($(strip $(CONFIG_MTK_LCM_PHYSICAL_ROTATION)),"270")
++else ifeq ($(strip $(CONFIG_MTK_LCM_PHYSICAL_ROTATION)),270)
+     ccflags-y += -DLCM_PHYSICAL_ROTATION_270
+ else ifeq ($(strip $(CONFIG_MTK_LCM_PHYSICAL_ROTATION_HW)),y)
+     ccflags-y += -DLCM_PHYSICAL_ROTATION_180
+diff --git a/drivers/misc/mediatek/video/common/corr10/Makefile b/drivers/misc/mediatek/video/common/corr10/Makefile
+index b7e68afa94c8..5c28ed1b1863 100644
+--- a/drivers/misc/mediatek/video/common/corr10/Makefile
++++ b/drivers/misc/mediatek/video/common/corr10/Makefile
+@@ -12,14 +12,14 @@
+ #
+ 
+ CMDQ_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/layering_rule_base/Makefile b/drivers/misc/mediatek/video/common/layering_rule_base/Makefile
+index 4bb1adeccc43..fd71973f6016 100644
+--- a/drivers/misc/mediatek/video/common/layering_rule_base/Makefile
++++ b/drivers/misc/mediatek/video/common/layering_rule_base/Makefile
+@@ -13,7 +13,7 @@
+ 
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/layering_rule_base/v1.1/Makefile b/drivers/misc/mediatek/video/common/layering_rule_base/v1.1/Makefile
+index 8bcf7082955b..fcfd7215ea90 100644
+--- a/drivers/misc/mediatek/video/common/layering_rule_base/v1.1/Makefile
++++ b/drivers/misc/mediatek/video/common/layering_rule_base/v1.1/Makefile
+@@ -12,14 +12,14 @@
+ #
+ 
+ CMDQ_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/layering_rule_base/v1.2/Makefile b/drivers/misc/mediatek/video/common/layering_rule_base/v1.2/Makefile
+index 6ccd782e77a2..1cc9e45ba19d 100644
+--- a/drivers/misc/mediatek/video/common/layering_rule_base/v1.2/Makefile
++++ b/drivers/misc/mediatek/video/common/layering_rule_base/v1.2/Makefile
+@@ -11,14 +11,14 @@
+ # GNU General Public License for more details.
+ #
+ 
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/layering_rule_base/v1/Makefile b/drivers/misc/mediatek/video/common/layering_rule_base/v1/Makefile
+index 0c87f7ca1f9d..dbedb83094d1 100644
+--- a/drivers/misc/mediatek/video/common/layering_rule_base/v1/Makefile
++++ b/drivers/misc/mediatek/video/common/layering_rule_base/v1/Makefile
+@@ -11,14 +11,14 @@
+ # GNU General Public License for more details.
+ #
+ 
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/pwm10/Makefile b/drivers/misc/mediatek/video/common/pwm10/Makefile
+index e5c5bbd014b8..ddc62360f455 100644
+--- a/drivers/misc/mediatek/video/common/pwm10/Makefile
++++ b/drivers/misc/mediatek/video/common/pwm10/Makefile
+@@ -12,14 +12,14 @@
+ #
+ 
+ CMDQ_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/rdma20/Makefile b/drivers/misc/mediatek/video/common/rdma20/Makefile
+index ea430ec3a16f..06c3c02fb0a9 100644
+--- a/drivers/misc/mediatek/video/common/rdma20/Makefile
++++ b/drivers/misc/mediatek/video/common/rdma20/Makefile
+@@ -12,14 +12,14 @@
+ #
+ 
+ CMDQ_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/common/wdma20/Makefile b/drivers/misc/mediatek/video/common/wdma20/Makefile
+index 22c1fbf83f38..8574a57ba653 100644
+--- a/drivers/misc/mediatek/video/common/wdma20/Makefile
++++ b/drivers/misc/mediatek/video/common/wdma20/Makefile
+@@ -12,14 +12,14 @@
+ #
+ 
+ CMDQ_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ifeq ($(CONFIG_MTK_PLATFORM), "mt6761")
++ifeq ($(CONFIG_MTK_PLATFORM), mt6761)
+ 	MTK_PLATFORM := mt6765
+ else
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+ endif
+ 
+ # remove this after k79 config CONFIG_MACH_MT6779 & CONFIG_MTK_PLATFORM in defconfig
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ 	CONFIG_MACH_MT6779 := y
+ 	MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+ endif
+diff --git a/drivers/misc/mediatek/video/mt6779/dispsys/Makefile b/drivers/misc/mediatek/video/mt6779/dispsys/Makefile
+index da8b5a247451..ecf5cf7db1ff 100644
+--- a/drivers/misc/mediatek/video/mt6779/dispsys/Makefile
++++ b/drivers/misc/mediatek/video/mt6779/dispsys/Makefile
+@@ -14,7 +14,7 @@
+ # drivers/dispsys
+ 
+ MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ CONFIG_MACH_MT6779 := y
+ endif
+ 
+@@ -121,13 +121,13 @@ endif
+ 
+ ccflags-y += -DMET_USER_EVENT_SUPPORT
+ 
+-ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), "MT8193")
++ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), MT8193)
+ ccflags-y +=	-DHDMI_MT8193_SUPPORT
+ endif
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"DISP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),DISP)
+     ccflags-y += -DDISP_COLOR_ON
+-else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"OFF")
++else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),OFF)
+     ccflags-y += -DDISP_COLOR_ON
+ endif
+ 
+diff --git a/drivers/misc/mediatek/video/mt6779/videox/Makefile b/drivers/misc/mediatek/video/mt6779/videox/Makefile
+index 5f94d5f29bce..832e2a15065f 100644
+--- a/drivers/misc/mediatek/video/mt6779/videox/Makefile
++++ b/drivers/misc/mediatek/video/mt6779/videox/Makefile
+@@ -15,7 +15,7 @@
+ #
+ 
+ MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_DISP_PLATFORM))
+-ifeq ($(CONFIG_MTK_DISP_PLATFORM), "mt6779")
++ifeq ($(CONFIG_MTK_DISP_PLATFORM), mt6779)
+ CONFIG_MACH_MT6779 := y
+ endif
+ 
+diff --git a/drivers/misc/mediatek/video/mt6853/cmdq/Makefile b/drivers/misc/mediatek/video/mt6853/cmdq/Makefile
+index 3d11f8b31779..81d7ab76e0ac 100644
+--- a/drivers/misc/mediatek/video/mt6853/cmdq/Makefile
++++ b/drivers/misc/mediatek/video/mt6853/cmdq/Makefile
+@@ -12,6 +12,6 @@
+ #
+ 
+ # common driver code for CMDQ
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6853"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6853))
+ obj-y += v3/
+ endif
+diff --git a/drivers/misc/mediatek/video/mt6853/cmdq/v3/mt6853/Makefile b/drivers/misc/mediatek/video/mt6853/cmdq/v3/mt6853/Makefile
+index 14184f6d3ce5..05146f5009ce 100644
+--- a/drivers/misc/mediatek/video/mt6853/cmdq/v3/mt6853/Makefile
++++ b/drivers/misc/mediatek/video/mt6853/cmdq/v3/mt6853/Makefile
+@@ -18,7 +18,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/video/$(MTK_PLATFORM)/cmdq/v3 \
+              -I$(srctree)/drivers/misc/mediatek/video/$(MTK_PLATFORM)/m4u/$(MTK_PLATFORM) \
+              -I$(srctree)/drivers/iommu
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"MDP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),MDP)
+ ccflags-y += -DCMDQ_MDP_COLOR
+ endif
+ 
+diff --git a/drivers/misc/mediatek/video/mt6853/dispsys/Makefile b/drivers/misc/mediatek/video/mt6853/dispsys/Makefile
+index bd19050891ca..8b2a6695c23a 100644
+--- a/drivers/misc/mediatek/video/mt6853/dispsys/Makefile
++++ b/drivers/misc/mediatek/video/mt6853/dispsys/Makefile
+@@ -105,13 +105,13 @@ endif
+ 
+ ccflags-y += -DMET_USER_EVENT_SUPPORT
+ 
+-ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), "MT8193")
++ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), MT8193)
+ ccflags-y +=	-DHDMI_MT8193_SUPPORT
+ endif
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"DISP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),DISP)
+     ccflags-y += -DDISP_COLOR_ON
+-else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"OFF")
++else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),OFF)
+     ccflags-y += -DDISP_COLOR_ON
+ endif
+ # EOF
+diff --git a/drivers/misc/mediatek/video/mt6885/dispsys/Makefile b/drivers/misc/mediatek/video/mt6885/dispsys/Makefile
+index 3041dc638156..582eb22135dc 100644
+--- a/drivers/misc/mediatek/video/mt6885/dispsys/Makefile
++++ b/drivers/misc/mediatek/video/mt6885/dispsys/Makefile
+@@ -106,13 +106,13 @@ endif
+ 
+ ccflags-y += -DMET_USER_EVENT_SUPPORT
+ 
+-ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), "MT8193")
++ifeq ($(CONFIG_CUSTOM_KERNEL_HDMI), MT8193)
+ ccflags-y +=	-DHDMI_MT8193_SUPPORT
+ endif
+ 
+-ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"DISP")
++ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),DISP)
+     ccflags-y += -DDISP_COLOR_ON
+-else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),"OFF")
++else ifeq ($(strip $(CONFIG_MTK_PQ_COLOR_MODE)),OFF)
+     ccflags-y += -DDISP_COLOR_ON
+ endif
+ # EOF
+diff --git a/drivers/misc/mediatek/vpu/Makefile b/drivers/misc/mediatek/vpu/Makefile
+index f1c0b3b0dca1..fa06e7880d21 100644
+--- a/drivers/misc/mediatek/vpu/Makefile
++++ b/drivers/misc/mediatek/vpu/Makefile
+@@ -5,12 +5,12 @@
+ 
+ #subdir-ccflags-y += -DMTK_VPU_EMULATOR
+ 
+-ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), "mt6779" "mt6785"))
++ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), mt6779 mt6785))
+ obj-y += $(CONFIG_MTK_PLATFORM)/
+ obj-y += 3.0/
+ MTK_VPU_CORE := 2
+ endif
+-ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), "mt6771"))
++ifneq (,$(filter $(strip $(CONFIG_MTK_PLATFORM)), mt6771))
+ obj-y += $(CONFIG_MTK_PLATFORM)/
+ obj-y += 2.0/
+ MTK_VPU_CORE := 2
+diff --git a/sound/soc/mediatek/scp_ultra/Makefile b/sound/soc/mediatek/scp_ultra/Makefile
+index 29768855b4bd..7cb83f36f1d3 100644
+--- a/sound/soc/mediatek/scp_ultra/Makefile
++++ b/sound/soc/mediatek/scp_ultra/Makefile
+@@ -11,7 +11,7 @@ ccflags-y += -I$(srctree)/sound/soc/mediatek/$(MTK_PLATFORM)/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/scp/include
+ 
+ #compatible
+-ifneq (,$(filter $(CONFIG_MTK_PLATFORM), "mt6785" "mt6781"))
++ifneq (,$(filter $(CONFIG_MTK_PLATFORM), mt6785 mt6781))
+ ccflags-y += -I$(srctree)/sound/soc/mediatek/scp_ultra/audio_ipi
+ obj-$(CONFIG_MTK_ULTRASND_PROXIMITY) += audio_ipi/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/scp/cm4

@@ -1,0 +1,102 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 02:26:43 +0700
+Subject: [PATCH] gpu: mediatek: gpufreq: mt6877: Ignore requests before the
+ probe
+
+The power budget manager starts to work when the CPU DVFS has registered
+its table, and asks for the leakage of the GPU first. The GPU driver
+probes later than that. With the CPU DVFS of the phone on a QEMU virt
+machine:
+
+  Unable to handle kernel NULL pointer dereference at 0000000000000000
+  pc : mt_gpufreq_get_leakage_mw+0x18/0xc0
+  lr : pbm_allocate_budget_manager+0x94/0x3dc
+
+Report no leakage until the driver is ready, and leave out the limits of
+the power budget, the thermal and the battery drivers, they need the
+tables of the probe as well.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ .../gpufreq/v1/mt6877/mtk_gpufreq_plat.c      | 22 ++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/gpu/mediatek/gpufreq/v1/mt6877/mtk_gpufreq_plat.c b/drivers/gpu/mediatek/gpufreq/v1/mt6877/mtk_gpufreq_plat.c
+index f606ce26d09a..6ac96680cbd9 100644
+--- a/drivers/gpu/mediatek/gpufreq/v1/mt6877/mtk_gpufreq_plat.c
++++ b/drivers/gpu/mediatek/gpufreq/v1/mt6877/mtk_gpufreq_plat.c
+@@ -1795,10 +1795,14 @@ unsigned int mt_gpufreq_get_leakage_mw(void)
+ {
+ 	int temp = 0;
+ #if MT_GPUFREQ_STATIC_PWR_READY2USE
+-	unsigned int cur_vcore = __mt_gpufreq_get_cur_vgpu() / 100;
++	unsigned int cur_vcore;
+ 	int leak_power;
+ #endif
+ 
++	/* The power budget asks as soon as the CPU DVFS is up */
++	if (mt_gpufreq_not_ready())
++		return 0;
++
+ #ifdef CONFIG_THERMAL
+ 	temp = get_immediate_gpu_wrap() / 1000;
+ #else
+@@ -1806,6 +1810,7 @@ unsigned int mt_gpufreq_get_leakage_mw(void)
+ #endif
+ 
+ #if MT_GPUFREQ_STATIC_PWR_READY2USE
++	cur_vcore = __mt_gpufreq_get_cur_vgpu() / 100;
+ 	leak_power = mt_spower_get_leakage(MTK_SPOWER_GPU, cur_vcore, temp);
+ 	if (g_buck_on && leak_power > 0) {
+ 		g_lkg_pwr = leak_power;
+@@ -1945,6 +1950,9 @@ void mt_gpufreq_batt_oc_callback(BATTERY_OC_LEVEL battery_oc_level)
+ {
+ 	unsigned int batt_oc_limited_idx = LIMIT_IDX_DEFAULT;
+ 
++	if (mt_gpufreq_not_ready())
++		return;
++
+ 	if (battery_oc_level == BATTERY_OC_LEVEL_1) {
+ 		batt_oc_limited_idx =
+ 			mt_gpufreq_get_limited_idx_by_freq(
+@@ -1977,6 +1985,9 @@ void mt_gpufreq_batt_percent_callback(
+ {
+ 	unsigned int batt_percent_limited_idx = LIMIT_IDX_DEFAULT;
+ 
++	if (mt_gpufreq_not_ready())
++		return;
++
+ 	if (battery_percent_level == BATTERY_PERCENT_LEVEL_1) {
+ 		batt_percent_limited_idx =
+ 			mt_gpufreq_get_limited_idx_by_freq(
+@@ -2010,6 +2021,9 @@ void mt_gpufreq_low_batt_callback(LOW_BATTERY_LEVEL low_battery_level)
+ {
+ 	unsigned int low_batt_limited_idx = LIMIT_IDX_DEFAULT;
+ 
++	if (mt_gpufreq_not_ready())
++		return;
++
+ 	if (low_battery_level == LOW_BATTERY_LEVEL_2) {
+ 		low_batt_limited_idx =
+ 			mt_gpufreq_get_limited_idx_by_freq(
+@@ -2040,6 +2054,9 @@ void mt_gpufreq_thermal_protect(unsigned int limited_power)
+ {
+ 	unsigned int thermal_limited_idx = LIMIT_IDX_DEFAULT;
+ 
++	if (mt_gpufreq_not_ready())
++		return;
++
+ 	mutex_lock(&mt_gpufreq_power_lock);
+ 
+ #if MT_GPUFREQ_DYNAMIC_POWER_TABLE_UPDATE
+@@ -2074,6 +2091,9 @@ void mt_gpufreq_set_power_limit_by_pbm(unsigned int limited_power)
+ {
+ 	unsigned int pbm_limited_idx = LIMIT_IDX_DEFAULT;
+ 
++	if (mt_gpufreq_not_ready())
++		return;
++
+ 	mutex_lock(&mt_gpufreq_power_lock);
+ 
+ 	if (limited_power == 0) {

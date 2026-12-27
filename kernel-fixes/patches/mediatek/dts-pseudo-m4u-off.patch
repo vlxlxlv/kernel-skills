@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 23:19:56 +0700
+Subject: [PATCH] arm64: dts: mt6877: Disable the pseudo M4U nodes that mix
+ IOMMU regions
+
+The pseudo_m4u nodes for larb13, larb14 and the two CCUs carry port IDs
+of several larbs or of several IOVA regions. The IOMMU driver rejects
+such a client with -EINVAL.
+
+A 6.6 kernel never noticed, no driver binds to these nodes. In 6.18
+iommu_device_register() configures every device that refers to the IOMMU
+and gives up on the first error. With the IOMMU nodes of this device
+tree on a QEMU virt machine:
+
+  platform pseudo_m4u-ccu0: Can only use one larb. Fail@larb13-22.
+  mtk-iommu 58015000.m4u: probe with driver mtk-iommu failed with error -22
+
+Without the IOMMU the display pipeline stays deferred. On the phone the
+kernel then gated the unused display clocks under the picture of the
+bootloader and hit the BUG() in mtk_check_subsys_swcg() when the power
+domain of the display was switched off.
+
+Disable the four nodes. The driver for them is not built and the CCUs
+have proper nodes of their own.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ arch/arm64/boot/dts/mediatek/mt6877.dts | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6877.dts b/arch/arm64/boot/dts/mediatek/mt6877.dts
+index 5386e169b58d..a24fb88f53ec 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6877.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6877.dts
+@@ -4270,6 +4270,7 @@ pseudo_m4u-larb11 {
+ 
+ 	pseudo_m4u-larb13 {
+ 		compatible = "mediatek,mt-pseudo_m4u-port";
++		status = "disabled";
+ 		mediatek,larbid = <13>;
+ 		iommus = <&iommu0 M4U_PORT_L13_CAM_MRAWI>,
+ 			<&iommu0 M4U_PORT_L13_CAM_MRAWO0>,
+@@ -4290,6 +4291,7 @@ pseudo_m4u-larb13 {
+ 
+ 	pseudo_m4u-larb14 {
+ 		compatible = "mediatek,mt-pseudo_m4u-port";
++		status = "disabled";
+ 		mediatek,larbid = <14>;
+ 		iommus = <&iommu0 M4U_PORT_L14_CAM_RESERVE1>,
+ 			<&iommu0 M4U_PORT_L14_CAM_RESERVE2>,
+@@ -4447,6 +4449,7 @@ dvp@1b100800 {
+ 
+ 	pseudo_m4u-ccu0 {
+ 		compatible = "mediatek,mt-pseudo_m4u-port";
++		status = "disabled";
+ 		mediatek,larbid = <CCU0_PSEUDO_LARBID>;
+ 		iommus = <&iommu0 M4U_PORT_L13_CAM_CCUI>,
+ 			<&iommu0 M4U_PORT_L13_CAM_CCUO>,
+@@ -4492,6 +4495,7 @@ ccu1: ccu1@1a181000 {
+ 
+ 	pseudo_m4u-ccu1 {
+ 		compatible = "mediatek,mt-pseudo_m4u-port";
++		status = "disabled";
+ 		mediatek,larbid = <CCU1_PSEUDO_LARBID>;
+ 		iommus = <&iommu0 M4U_PORT_L14_CAM_CCUI>,
+ 			<&iommu0 M4U_PORT_L14_CAM_CCUO>,

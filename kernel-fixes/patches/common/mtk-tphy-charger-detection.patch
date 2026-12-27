@@ -1,0 +1,71 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 08:02:02 +0700
+Subject: [PATCH] phy: mediatek: tphy: Let the charger take over D+/D-
+
+The MT6360 charger driver hands the D+/D- lines to its BC1.2 detector
+with the submode of phy_set_mode_ext(), and hands them back to USB once
+the port type is known. The common T-PHY driver ignores the submode, so
+the lines stay on the USB PHY and a PC may be detected as a wall charger,
+which leaves the gadget disconnected.
+
+Handle the two submodes and leave the role of the PHY alone for them.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/phy/mediatek/phy-mtk-tphy.c | 30 +++++++++++++++++++++++++++--
+ 1 file changed, 28 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/phy/mediatek/phy-mtk-tphy.c b/drivers/phy/mediatek/phy-mtk-tphy.c
+index f6504e0ecd1a..37f87360f9c3 100644
+--- a/drivers/phy/mediatek/phy-mtk-tphy.c
++++ b/drivers/phy/mediatek/phy-mtk-tphy.c
+@@ -269,6 +269,10 @@
+ 
+ #define USER_BUF_LEN(count) min_t(size_t, 8, (count))
+ 
++/* submodes of phy_set_mode_ext(), shared with the MediaTek charger drivers */
++#define PHY_MODE_BC11_SW_SET	1
++#define PHY_MODE_BC11_SW_CLR	2
++
+ enum mtk_phy_version {
+ 	MTK_PHY_V1 = 1,
+ 	MTK_PHY_V2,
+@@ -1439,13 +1443,35 @@ static int mtk_phy_exit(struct phy *phy)
+ 	return 0;
+ }
+ 
++static int u2_phy_instance_set_bc11(struct mtk_phy_instance *instance, int submode)
++{
++	void __iomem *com = instance->u2_banks.com;
++
++	switch (submode) {
++	case PHY_MODE_BC11_SW_SET:
++		mtk_phy_set_bits(com + U3P_USBPHYACR6, PA6_RG_U2_BC11_SW_EN);
++		return 0;
++	case PHY_MODE_BC11_SW_CLR:
++		mtk_phy_clear_bits(com + U3P_USBPHYACR6, PA6_RG_U2_BC11_SW_EN);
++		return 0;
++	default:
++		return -EINVAL;
++	}
++}
++
+ static int mtk_phy_set_mode(struct phy *phy, enum phy_mode mode, int submode)
+ {
+ 	struct mtk_phy_instance *instance = phy_get_drvdata(phy);
+ 	struct mtk_tphy *tphy = dev_get_drvdata(phy->dev.parent);
+ 
+-	if (instance->type == PHY_TYPE_USB2)
+-		u2_phy_instance_set_mode(tphy, instance, mode);
++	if (instance->type != PHY_TYPE_USB2)
++		return 0;
++
++	/* the charger only moves the D+/D- switch, the role stays as it is */
++	if (submode)
++		return u2_phy_instance_set_bc11(instance, submode);
++
++	u2_phy_instance_set_mode(tphy, instance, mode);
+ 
+ 	return 0;
+ }

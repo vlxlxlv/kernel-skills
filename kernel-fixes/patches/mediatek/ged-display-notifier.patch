@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 20:23:46 +0700
+Subject: [PATCH] gpu: mediatek: ged: Use the display notifier
+
+The framebuffer core does not send `FB_EVENT_BLANK` any more. Follow the panel
+state through the notifier of the display driver like the touchscreen does.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/gpu/mediatek/ged/src/ged_hal.c | 22 +++++++++++-----------
+ 1 file changed, 11 insertions(+), 11 deletions(-)
+
+diff --git a/drivers/gpu/mediatek/ged/src/ged_hal.c b/drivers/gpu/mediatek/ged/src/ged_hal.c
+index ad1e18fd6205..5a28ecbe89a2 100644
+--- a/drivers/gpu/mediatek/ged/src/ged_hal.c
++++ b/drivers/gpu/mediatek/ged/src/ged_hal.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2019 MediaTek Inc.
+  */
+ 
++#include <linux/mtk_disp_notify.h>
+ #include <linux/version.h>
+ #include <linux/io.h>
+ #include <linux/mm.h>
+@@ -13,7 +14,7 @@
+ #include <linux/slab.h>
+ #include <linux/proc_fs.h>
+ #include <linux/seq_file.h>
+-#include <linux/fb.h>
++#include <linux/vmalloc.h>
+ #include <mt-plat/mtk_gpu_utility.h>
+ 
+ #include <mtk_gpufreq.h>
+@@ -621,26 +622,25 @@ static KOBJ_ATTR_RW(dvfs_loading_mode);
+ #endif /* GED_ENABLE_DVFS_LOADING_MODE */
+ 
+ //-----------------------------------------------------------------------------
+-static struct notifier_block ged_fb_notifier;
++static struct notifier_block ged_disp_notifier;
+ 
+-static int ged_fb_notifier_callback(struct notifier_block *self,
++static int ged_disp_notifier_callback(struct notifier_block *self,
+ 	unsigned long event, void *data)
+ {
+-	struct fb_event *evdata = data;
+ 	int blank;
+ 
+ 	/* If we aren't interested in this event, skip it immediately ... */
+-	if (event != FB_EVENT_BLANK)
++	if (event != MTK_DISP_EVENT_BLANK || !data)
+ 		return 0;
+ 
+-	blank = *(int *)evdata->data;
++	blank = *(int *)data;
+ 
+ 	switch (blank) {
+-	case FB_BLANK_UNBLANK:
++	case MTK_DISP_BLANK_UNBLANK:
+ 		g_ui32EventStatus |= GED_EVENT_LCD;
+ 		ged_dvfs_probe_signal(GED_GAS_SIGNAL_EVENT);
+ 		break;
+-	case FB_BLANK_POWERDOWN:
++	case MTK_DISP_BLANK_POWERDOWN:
+ 		g_ui32EventStatus &= ~GED_EVENT_LCD;
+ 		ged_dvfs_probe_signal(GED_GAS_SIGNAL_EVENT);
+ 		break;
+@@ -870,9 +870,9 @@ GED_ERROR ged_hal_init(void)
+ 	}
+ #endif
+ 
+-	ged_fb_notifier.notifier_call = ged_fb_notifier_callback;
+-	if (fb_register_client(&ged_fb_notifier))
+-		GED_LOGE("Register fb_notifier fail!\n");
++	ged_disp_notifier.notifier_call = ged_disp_notifier_callback;
++	if (mtk_disp_notifier_register("GED", &ged_disp_notifier))
++		GED_LOGE("Register disp_notifier fail!\n");
+ 
+ 	return err;
+ 

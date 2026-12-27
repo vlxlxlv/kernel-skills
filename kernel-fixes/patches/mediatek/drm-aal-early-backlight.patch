@@ -1,0 +1,33 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 23:19:56 +0700
+Subject: [PATCH] drm/mediatek: aal: Allow a backlight change before the CRTC
+ exists
+
+The AAL driver listens to the backlight from its probe on, the CRTC is
+only created when all components are bound. A backlight that is set in
+between makes disp_aal_notify_backlight_changed() use a NULL CRTC.
+
+Program the PWM and leave out the kick of the CRTC in that case.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/gpu/drm/mediatek/mtk_disp_aal.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/drivers/gpu/drm/mediatek/mtk_disp_aal.c b/drivers/gpu/drm/mediatek/mtk_disp_aal.c
+index e9a9160b7665..910ec4cfcec6 100644
+--- a/drivers/gpu/drm/mediatek/mtk_disp_aal.c
++++ b/drivers/gpu/drm/mediatek/mtk_disp_aal.c
+@@ -486,6 +486,11 @@ void disp_aal_notify_backlight_changed(int trans_backlight)
+ 	g_aal_hist.backlight = trans_backlight;
+ 	g_aal_hist.serviceFlags |= service_flags;
+ 	spin_unlock_irqrestore(&g_aal_hist_lock, flags);
++
++	/* The backlight can be set before the CRTC exists */
++	if (!default_comp || !default_comp->mtk_crtc)
++		return;
++
+ 	// always notify aal service for LED changed
+ 	mtk_drm_idlemgr_kick(__func__, &default_comp->mtk_crtc->base, 1);
+ 	disp_aal_refresh_by_kernel();

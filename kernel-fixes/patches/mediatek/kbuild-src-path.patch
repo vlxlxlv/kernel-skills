@@ -1,0 +1,303 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 20:43:11 +0700
+Subject: [PATCH] treewide: Use `$(src)` as it is in the MediaTek Makefiles
+
+`$(src)` includes the path of the source tree since commit b1992c3772e6
+("kbuild: use $(src) instead of $(srctree)/$(src) for source directory"),
+so the headers were looked up in a directory which does not exist.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/devfreq/helio-dvfsrc-v3/Makefile      |  2 +-
+ drivers/misc/mediatek/apusys/debug/Makefile   |  2 +-
+ .../mediatek/apusys/mdla/new_arch/Makefile    |  2 +-
+ drivers/misc/mediatek/apusys/midware/Makefile | 20 +++++++++----------
+ .../misc/mediatek/apusys/reviser/1.0/Makefile |  2 +-
+ drivers/misc/mediatek/apusys/sample/Makefile  |  6 +++---
+ drivers/misc/mediatek/btif/common/Makefile    |  4 ++--
+ drivers/misc/mediatek/cameraisp/pda/Makefile  | 16 +++++++--------
+ drivers/misc/mediatek/conn_md/Makefile        |  2 +-
+ .../wlan/adaptor/build/connac1x/Kbuild        |  2 +-
+ .../wlan/adaptor/build/connac2x/Kbuild        |  2 +-
+ .../wlan/adaptor/build/connac3x/Kbuild        |  2 +-
+ .../connectivity/wlan/core/gen4m/Kbuild       |  6 +++---
+ .../connectivity/wlan/core/gen4m/Kbuild.main  |  4 ++--
+ .../connectivity/wlan/core/gen4m/Makefile     |  6 +++---
+ .../misc/mediatek/mtk-interconnect/Makefile   |  2 +-
+ 16 files changed, 40 insertions(+), 40 deletions(-)
+
+diff --git a/drivers/devfreq/helio-dvfsrc-v3/Makefile b/drivers/devfreq/helio-dvfsrc-v3/Makefile
+index 5465126ec2d1..186202167536 100644
+--- a/drivers/devfreq/helio-dvfsrc-v3/Makefile
++++ b/drivers/devfreq/helio-dvfsrc-v3/Makefile
+@@ -11,7 +11,7 @@
+ # GNU General Public License for more details.
+ #
+ MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+-ccflags-y += -I$(srctree)/$(src) -I$(srctree)/drivers/devfreq
++ccflags-y += -I$(src) -I$(srctree)/drivers/devfreq
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/spm/$(MTK_PLATFORM)/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/dramc/$(MTK_PLATFORM)/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/base/power/include/
+diff --git a/drivers/misc/mediatek/apusys/debug/Makefile b/drivers/misc/mediatek/apusys/debug/Makefile
+index 6ca8ae288050..a570d625a285 100644
+--- a/drivers/misc/mediatek/apusys/debug/Makefile
++++ b/drivers/misc/mediatek/apusys/debug/Makefile
+@@ -23,7 +23,7 @@ endif
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/apusys/include
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/apusys/power/2.0
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/apusys/power/2.0/$(PDIR)
+-ccflags-y += -I$(srctree)/$(src)/$(PDIR)/
++ccflags-y += -I$(src)/$(PDIR)/
+ 
+ obj-y += debug.o
+ 
+diff --git a/drivers/misc/mediatek/apusys/mdla/new_arch/Makefile b/drivers/misc/mediatek/apusys/mdla/new_arch/Makefile
+index 91bde45ef78d..f922e3395833 100644
+--- a/drivers/misc/mediatek/apusys/mdla/new_arch/Makefile
++++ b/drivers/misc/mediatek/apusys/mdla/new_arch/Makefile
+@@ -54,7 +54,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/apusys/midware/1.1/
+ 
+ 
+ 
+-ccflags-y += -I$(srctree)/$(src)
++ccflags-y += -I$(src)
+ 
+ obj-y += mdla.o
+ 
+diff --git a/drivers/misc/mediatek/apusys/midware/Makefile b/drivers/misc/mediatek/apusys/midware/Makefile
+index 6050307a2dbb..eb24549f71bc 100644
+--- a/drivers/misc/mediatek/apusys/midware/Makefile
++++ b/drivers/misc/mediatek/apusys/midware/Makefile
+@@ -34,16 +34,16 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/m4u/$(PDIR)/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(PDIR)/include
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(PDIR)/include/mach
+ ccflags-y += -I$(srctree)/drivers/iommu/
+-ccflags-y += -I$(srctree)/$(src)/../include/
+-ccflags-y += -I$(srctree)/$(src)/../mnoc/$(APUSYS_VERSION_MNOC)/
+-ccflags-y += -I$(srctree)/$(src)/../reviser/$(APUSYS_VERSION_REVISER)/
+-ccflags-y += -I$(srctree)/$(src)/../power/$(APUSYS_VERSION_POWER)/
+-ccflags-y += -I$(srctree)/$(src)/../power/$(APUSYS_VERSION_POWER)/$(PDIR)/
+-ccflags-y += -I$(srctree)/$(src)/../debug/
+-ccflags-y += -I$(srctree)/$(src)/../debug/$(PDIR)/
+-ccflags-y += -I$(srctree)/$(src)/$(PDIR)/
+-ccflags-y += -I$(srctree)/$(src)/$(APUSYS_VERSION_MIDWARE)/
+-ccflags-y += -I$(srctree)/$(src)/$(UTIL_DIR)/
++ccflags-y += -I$(src)/../include/
++ccflags-y += -I$(src)/../mnoc/$(APUSYS_VERSION_MNOC)/
++ccflags-y += -I$(src)/../reviser/$(APUSYS_VERSION_REVISER)/
++ccflags-y += -I$(src)/../power/$(APUSYS_VERSION_POWER)/
++ccflags-y += -I$(src)/../power/$(APUSYS_VERSION_POWER)/$(PDIR)/
++ccflags-y += -I$(src)/../debug/
++ccflags-y += -I$(src)/../debug/$(PDIR)/
++ccflags-y += -I$(src)/$(PDIR)/
++ccflags-y += -I$(src)/$(APUSYS_VERSION_MIDWARE)/
++ccflags-y += -I$(src)/$(UTIL_DIR)/
+ 
+ obj-y += apusys.o
+ apusys-$(CONFIG_FTRACE) += $(UTIL_DIR)/apusys_trace.o
+diff --git a/drivers/misc/mediatek/apusys/reviser/1.0/Makefile b/drivers/misc/mediatek/apusys/reviser/1.0/Makefile
+index 8551779af0d5..2cad9afbab21 100644
+--- a/drivers/misc/mediatek/apusys/reviser/1.0/Makefile
++++ b/drivers/misc/mediatek/apusys/reviser/1.0/Makefile
+@@ -15,7 +15,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/apusys/power/2.0/
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/apusys/power/2.0/$(PDIR)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/include/
+ 
+-ccflags-y += -I$(srctree)/$(src)/../$(PDIR)
++ccflags-y += -I$(src)/../$(PDIR)
+ ccflags-y += -I$(src)
+ ccflags-y += -I$(srctree)/drivers/misc/mediatek/apusys/reviser/1.0
+ 
+diff --git a/drivers/misc/mediatek/apusys/sample/Makefile b/drivers/misc/mediatek/apusys/sample/Makefile
+index 4afc7ba21977..a36ba26d7635 100644
+--- a/drivers/misc/mediatek/apusys/sample/Makefile
++++ b/drivers/misc/mediatek/apusys/sample/Makefile
+@@ -14,9 +14,9 @@
+ SAMPLE_VERSION = 1.0
+ APUSYS_VERSION_POWER = 2.0
+ 
+-ccflags-y += -I$(srctree)/$(src)/../power/$(APUSYS_VERSION_POWER)/
+-ccflags-y += -I$(srctree)/$(src)/../power/$(APUSYS_VERSION_POWER)/$(MTK_PLATFORM)/
+-ccflags-y += -I$(srctree)/$(src)/../include/
++ccflags-y += -I$(src)/../power/$(APUSYS_VERSION_POWER)/
++ccflags-y += -I$(src)/../power/$(APUSYS_VERSION_POWER)/$(MTK_PLATFORM)/
++ccflags-y += -I$(src)/../include/
+ 
+ obj-y += sample.o
+ 
+diff --git a/drivers/misc/mediatek/btif/common/Makefile b/drivers/misc/mediatek/btif/common/Makefile
+index 4061166e0967..5422176639ac 100644
+--- a/drivers/misc/mediatek/btif/common/Makefile
++++ b/drivers/misc/mediatek/btif/common/Makefile
+@@ -15,8 +15,8 @@
+ # If KERNELRELEASE is defined, we've been invoked from the
+ # kernel build system and can use its language.
+ ifneq ($(KERNELRELEASE),)
+-	ccflags-y += -I$(srctree)/$(src)/inc
+-	ccflags-y += -I$(srctree)/$(src)/plat_inc
++	ccflags-y += -I$(src)/inc
++	ccflags-y += -I$(src)/plat_inc
+ 
+ 	obj-$(CONFIG_MTK_BTIF) += btif_drv.o
+ 	btif_drv-objs := mtk_btif.o mtk_btif_exp.o btif_dma_plat.o btif_plat.o
+diff --git a/drivers/misc/mediatek/cameraisp/pda/Makefile b/drivers/misc/mediatek/cameraisp/pda/Makefile
+index 050d0da3b452..a03df8bac689 100644
+--- a/drivers/misc/mediatek/cameraisp/pda/Makefile
++++ b/drivers/misc/mediatek/cameraisp/pda/Makefile
+@@ -30,28 +30,28 @@ endif
+ 
+ # driver module
+ obj-y := camera_pda_dummy.o
+-ifneq ($(wildcard $(srctree)/$(src)/isp_71/camera_pda.c),)
++ifneq ($(wildcard $(src)/isp_71/camera_pda.c),)
+ obj-$(CONFIG_MTK_CAMERA_ISP_PDA_SUPPORT) += isp_71/camera_pda.o
+ endif
+-ifneq ($(wildcard $(srctree)/$(src)/isp_71/camera_pda_mt6879.c),)
++ifneq ($(wildcard $(src)/isp_71/camera_pda_mt6879.c),)
+ obj-$(CONFIG_MTK_CAMERA_ISP_PDA_SUPPORT) += pda_drv_mt6879.o
+ endif
+-ifneq ($(wildcard $(srctree)/$(src)/isp_71/camera_pda_mt6895.c),)
++ifneq ($(wildcard $(src)/isp_71/camera_pda_mt6895.c),)
+ obj-$(CONFIG_MTK_CAMERA_ISP_PDA_SUPPORT) += pda_drv_mt6895.o
+ endif
+-ifneq ($(wildcard $(srctree)/$(src)/isp_6s/pda_mt6855.c),)
++ifneq ($(wildcard $(src)/isp_6s/pda_mt6855.c),)
+ obj-$(CONFIG_MTK_CAMERA_ISP_PDA_SUPPORT) += pda_drv_mt6855.o
+ endif
+-ifneq ($(wildcard $(srctree)/$(src)/isp_7s/pda_mt6985.c),)
++ifneq ($(wildcard $(src)/isp_7s/pda_mt6985.c),)
+ obj-$(CONFIG_MTK_CAMERA_ISP_PDA_SUPPORT) += pda_drv_mt6985.o
+ endif
+-ifneq ($(wildcard $(srctree)/$(src)/isp_7s/pda_mt6886.c),)
++ifneq ($(wildcard $(src)/isp_7s/pda_mt6886.c),)
+ obj-$(CONFIG_MTK_CAMERA_ISP_PDA_SUPPORT) += pda_drv_mt6886.o
+ endif
+-ifneq ($(wildcard $(srctree)/$(src)/isp_7sp/pda_mt6897.c),)
++ifneq ($(wildcard $(src)/isp_7sp/pda_mt6897.c),)
+ obj-$(CONFIG_MTK_CAMERA_ISP_PDA_SUPPORT) += pda_drv_mt6897.o
+ endif
+-ifneq ($(wildcard $(srctree)/$(src)/isp_7sp/pda_mt6989.c),)
++ifneq ($(wildcard $(src)/isp_7sp/pda_mt6989.c),)
+ obj-$(CONFIG_MTK_CAMERA_ISP_PDA_SUPPORT) += pda_drv_mt6989.o
+ endif
+ 
+diff --git a/drivers/misc/mediatek/conn_md/Makefile b/drivers/misc/mediatek/conn_md/Makefile
+index ab8d897f24a6..20c29c109fea 100644
+--- a/drivers/misc/mediatek/conn_md/Makefile
++++ b/drivers/misc/mediatek/conn_md/Makefile
+@@ -20,7 +20,7 @@ ifneq ($(KERNELRELEASE),)
+     ccflags-y += -I$(srctree)/drivers/misc/mediatek/eccci/
+     ccflags-y += -I$(srctree)/drivers/misc/mediatek/dual_ccci/
+ 
+-    ccflags-y += -I$(srctree)/$(src)/include/
++    ccflags-y += -I$(src)/include/
+ 
+     obj-$(CONFIG_MTK_CONN_MD) += conn_md_drv.o
+     conn_md_drv-objs := conn_md.o
+diff --git a/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac1x/Kbuild b/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac1x/Kbuild
+index c7cec80b715c..5f4a5434de4c 100755
+--- a/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac1x/Kbuild
++++ b/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac1x/Kbuild
+@@ -1,4 +1,4 @@
+ CONNAC_VER := 1_0
+ MODULE_NAME := wmt_chrdev_wifi
+ 
+-include $(srctree)/$(src)/../../Kbuild
++include $(src)/../../Kbuild
+diff --git a/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac2x/Kbuild b/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac2x/Kbuild
+index 631fdde5fa2a..709a9652fde2 100755
+--- a/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac2x/Kbuild
++++ b/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac2x/Kbuild
+@@ -1,4 +1,4 @@
+ CONNAC_VER := 2_0
+ MODULE_NAME := wmt_chrdev_wifi_connac2
+ 
+-include $(srctree)/$(src)/../../Kbuild
++include $(src)/../../Kbuild
+diff --git a/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac3x/Kbuild b/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac3x/Kbuild
+index 3986feef1b63..1bb6f4f77b0d 100755
+--- a/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac3x/Kbuild
++++ b/drivers/misc/mediatek/connectivity/wlan/adaptor/build/connac3x/Kbuild
+@@ -1,4 +1,4 @@
+ CONNAC_VER := 3_0
+ MODULE_NAME := wmt_chrdev_wifi_connac3
+ 
+-include $(srctree)/$(src)/../../Kbuild
++include $(src)/../../Kbuild
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Kbuild b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Kbuild
+index 9c77c2c3c1e5..7c0b35e187d5 100755
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Kbuild
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Kbuild
+@@ -6,7 +6,7 @@ LINUXINCLUDE := $(DEVCIE_MODULES_INCLUDE) $(LINUXINCLUDE)
+ TOP := $(srctree)/..
+ endif
+ KO_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+-KO_CODE_PATH ?= $(srctree)/$(src)
++KO_CODE_PATH ?= $(src)
+ 
+ ccflags-y :=
+ CFG_DIR ?= $(KO_CODE_PATH)/configs
+@@ -31,8 +31,8 @@ ifeq ($(CONFIG_MTK_COMBO_WIFI_HIF),)
+ ifneq ($(src),)
+ ifneq ($(srctree),)
+ hif=pcie
+-include $(srctree)/$(src)/Makefile.x86
+-src:=$(srctree)/$(shell echo ${src})
++include $(src)/Makefile.x86
++src:=$(shell echo ${src})
+ MTK_COMBO_CHIP=MT7961
+ $(info Kbuild chip: $(MTK_COMBO_CHIP))
+ $(info Kbuild hif : $(CONFIG_MTK_COMBO_WIFI_HIF))
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Kbuild.main b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Kbuild.main
+index 07e932e77aaf..9a3143d7b39d 100755
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Kbuild.main
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Kbuild.main
+@@ -30,8 +30,8 @@ ifeq ($(CONFIG_MTK_COMBO_WIFI_HIF),)
+ ifneq ($(src),)
+ ifneq ($(srctree),)
+ hif=pcie
+-include $(srctree)/$(src)/Makefile.x86
+-src:=$(srctree)/$(shell echo ${src})
++include $(src)/Makefile.x86
++src:=$(shell echo ${src})
+ MTK_COMBO_CHIP=MT7961
+ $(info Kbuild chip: $(MTK_COMBO_CHIP))
+ $(info Kbuild hif : $(CONFIG_MTK_COMBO_WIFI_HIF))
+diff --git a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
+index 9c77c2c3c1e5..7c0b35e187d5 100644
+--- a/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
++++ b/drivers/misc/mediatek/connectivity/wlan/core/gen4m/Makefile
+@@ -6,7 +6,7 @@ LINUXINCLUDE := $(DEVCIE_MODULES_INCLUDE) $(LINUXINCLUDE)
+ TOP := $(srctree)/..
+ endif
+ KO_PATH := $(if $(filter /%,$(src)),,$(srctree)/)$(src)
+-KO_CODE_PATH ?= $(srctree)/$(src)
++KO_CODE_PATH ?= $(src)
+ 
+ ccflags-y :=
+ CFG_DIR ?= $(KO_CODE_PATH)/configs
+@@ -31,8 +31,8 @@ ifeq ($(CONFIG_MTK_COMBO_WIFI_HIF),)
+ ifneq ($(src),)
+ ifneq ($(srctree),)
+ hif=pcie
+-include $(srctree)/$(src)/Makefile.x86
+-src:=$(srctree)/$(shell echo ${src})
++include $(src)/Makefile.x86
++src:=$(shell echo ${src})
+ MTK_COMBO_CHIP=MT7961
+ $(info Kbuild chip: $(MTK_COMBO_CHIP))
+ $(info Kbuild hif : $(CONFIG_MTK_COMBO_WIFI_HIF))
+diff --git a/drivers/misc/mediatek/mtk-interconnect/Makefile b/drivers/misc/mediatek/mtk-interconnect/Makefile
+index 5a7ffe80d9c6..7bb82ee8a0c3 100644
+--- a/drivers/misc/mediatek/mtk-interconnect/Makefile
++++ b/drivers/misc/mediatek/mtk-interconnect/Makefile
+@@ -1,6 +1,6 @@
+ # SPDX-License-Identifier: GPL-2.0
+ 
+-CFLAGS_core.o				:= -I$(srctree)/$(src)
++CFLAGS_core.o				:= -I$(src)
+ mtk-icc-core-objs			:= core.o
+ 
+ obj-$(CONFIG_INTERCONNECT_MTK_EXTENSION)	+= mtk-icc-core.o

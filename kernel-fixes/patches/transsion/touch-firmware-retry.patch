@@ -1,0 +1,52 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 19:01:51 +0700
+Subject: [PATCH] Input: nt36672c: Try again when the firmware is not there yet
+
+The driver asks for the firmware once, three seconds after the probe. That
+is before init mounts the vendor partition, so it only works with a copy
+in the ramdisk. Without one, touch stays dead until the screen has been
+off and on again. Try again every two seconds, for up to one minute.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/input/touchscreen/NT36672C/nt36xxx.h        |  1 +
+ .../input/touchscreen/NT36672C/nt36xxx_fw_update.c  | 13 ++++++++++++-
+ 2 files changed, 13 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/input/touchscreen/NT36672C/nt36xxx.h b/drivers/input/touchscreen/NT36672C/nt36xxx.h
+index 3710a3063eb3..e27407d8a9a6 100644
+--- a/drivers/input/touchscreen/NT36672C/nt36xxx.h
++++ b/drivers/input/touchscreen/NT36672C/nt36xxx.h
+@@ -45,6 +45,7 @@
+ 
+ //---Customerized func.---
+ #define BOOT_UPDATE_FIRMWARE_NAME "novatek_ts_fw.bin"
++#define BOOT_UPDATE_TRIES 30
+ #define POINT_DATA_CHECKSUM_LEN 65
+ 
+ struct nvt_ts_data {
+diff --git a/drivers/input/touchscreen/NT36672C/nt36xxx_fw_update.c b/drivers/input/touchscreen/NT36672C/nt36xxx_fw_update.c
+index 62301e803b03..d1d153845817 100644
+--- a/drivers/input/touchscreen/NT36672C/nt36xxx_fw_update.c
++++ b/drivers/input/touchscreen/NT36672C/nt36xxx_fw_update.c
+@@ -839,7 +839,18 @@ int32_t nvt_update_firmware(char *firmware_name)
+ *******************************************************/
+ void Boot_Update_Firmware(struct kthread_work *work)
+ {
++	static int tries;
++	int32_t ret;
++
+ 	mutex_lock(&ts->lock);
+-	nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME);
++	ret = nvt_update_firmware(BOOT_UPDATE_FIRMWARE_NAME);
+ 	mutex_unlock(&ts->lock);
++
++	/*
++	 * The controller has no flash, touch is dead without the firmware. It
++	 * may only be on the vendor partition, which is mounted later.
++	 */
++	if (ret && ++tries < BOOT_UPDATE_TRIES)
++		kthread_queue_delayed_work(work->worker, &ts->nvt_fwu_dw,
++					   msecs_to_jiffies(2000));
+ }

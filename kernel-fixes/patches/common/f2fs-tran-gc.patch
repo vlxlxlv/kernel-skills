@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 22:07:57 +0700
+Subject: [PATCH] fs: f2fs: Import Transsion changes
+
+The stock fstab of the Infinix X6815C and X6815D mounts `/data` with
+`tran_gc`. The option turns on background GC, which is already the
+default. Without it the mount fails and Android does not start.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ fs/f2fs/super.c | 5 +++++
+ 1 file changed, 5 insertions(+)
+
+diff --git a/fs/f2fs/super.c b/fs/f2fs/super.c
+index 02b4f0debb69..66bc55454d1d 100644
+--- a/fs/f2fs/super.c
++++ b/fs/f2fs/super.c
+@@ -184,6 +184,7 @@ enum {
+ 	Opt_discard,
+ 	Opt_noheap,
+ 	Opt_heap,
++	Opt_tran_gc,
+ 	Opt_user_xattr,
+ 	Opt_acl,
+ 	Opt_active_logs,
+@@ -316,6 +317,7 @@ static const struct fs_parameter_spec f2fs_param_specs[] = {
+ 	fsparam_flag_no("discard", Opt_discard),
+ 	fsparam_flag("no_heap", Opt_noheap),
+ 	fsparam_flag("heap", Opt_heap),
++	fsparam_flag("tran_gc", Opt_tran_gc),
+ 	fsparam_flag_no("user_xattr", Opt_user_xattr),
+ 	fsparam_flag_no("acl", Opt_acl),
+ 	fsparam_s32("active_logs", Opt_active_logs),
+@@ -846,6 +848,9 @@ static int f2fs_parse_param(struct fs_context *fc, struct fs_parameter *param)
+ 	case Opt_heap:
+ 		f2fs_warn(NULL, "heap/no_heap options were deprecated");
+ 		break;
++	case Opt_tran_gc:
++		/* In the fstab of Transsion, the common background GC is used */
++		break;
+ #ifdef CONFIG_F2FS_FS_XATTR
+ 	case Opt_user_xattr:
+ 		if (result.negated)

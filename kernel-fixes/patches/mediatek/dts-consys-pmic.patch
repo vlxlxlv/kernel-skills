@@ -1,0 +1,27 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 08:22:52 +0700
+Subject: [PATCH] arm64: dts: mt6877: Point the consys node at the PMIC
+
+The conninfra driver programs the low power modes of the VCN supplies
+through the regmap of the PMIC, which it finds with the pmic property.
+The node does not have it, so the probe fails with "failed to get PMIC
+node" and WiFi, Bluetooth, GPS and FM all stay off.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ arch/arm64/boot/dts/mediatek/mt6877.dts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6877.dts b/arch/arm64/boot/dts/mediatek/mt6877.dts
+index 28fe2e3c8fd3..60904afe7ef3 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6877.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6877.dts
+@@ -5055,6 +5055,7 @@ smi_larb8@17011000 {
+ 
+ 	consys: consys@18000000 {
+ 		compatible = "mediatek,mt6877-consys";
++		pmic = <&main_pmic>;
+ 		reg = <0 0x18000000 0 0x470>,   /* 0. conn_infra_rgu */
+ 			<0 0x18001000 0 0x658>, /* 1. conn_infra_cfg */
+ 			<0 0x18009000 0 0xa08>, /* 2. conn_infra_clkgen_on_top */

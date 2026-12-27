@@ -1,0 +1,702 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sat, 26 Dec 2026 20:23:52 +0700
+Subject: [PATCH] sound: soc: Import Transsion changes
+
+The h777 has a FourSemi FS1801 speaker amplifier on `i2c7`. Update the
+codec driver to the one of the 4.19 kernel and let the machine driver
+pick it as the smart amplifier.
+
+Add its type after the existing ones, so that their numbers stay the
+same.
+
+The codecs come from a device managed allocation, but the DAI links that
+point to them are static. Clear the links along with the allocation, or
+a deferred probe leaves pointers to freed memory behind. Also pass on
+the error, so that a codec that is not there yet defers the card.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ sound/soc/codecs/fs18xx/Makefile           |  26 ++--
+ sound/soc/codecs/fs18xx/fsm_class.c        |  62 ++++------
+ sound/soc/codecs/fs18xx/fsm_codec.c        | 135 ++-------------------
+ sound/soc/codecs/fs18xx/fsm_i2c.c          |  31 +----
+ sound/soc/codecs/fs18xx/fsm_misc.c         |   4 +-
+ sound/soc/mediatek/common/mtk-sp-spk-amp.c |   6 +
+ sound/soc/mediatek/common/mtk-sp-spk-amp.h |   2 +
+ sound/soc/mediatek/mt6877/mt6877-mt6359.c  |  50 +++++---
+ 8 files changed, 93 insertions(+), 223 deletions(-)
+
+diff --git a/sound/soc/codecs/fs18xx/Makefile b/sound/soc/codecs/fs18xx/Makefile
+index 21593fdc53b4..f10e73de7b83 100644
+--- a/sound/soc/codecs/fs18xx/Makefile
++++ b/sound/soc/codecs/fs18xx/Makefile
+@@ -1,21 +1,11 @@
+-###
+-# Copyright (C) 2018 Fourier Semiconductor Inc. All rights reserved.
+-#
+-
+-#EXTRA_CFLAGS += -DDEBUG -DFSM_DEBUG -DFSM_DEBUG_I2C
+-EXTRA_CFLAGS += -Wall -Werror
+-# MODFLAGS = -fno-pic
+-# CFLAGS_MODULE = $(MODFLAGS)
+-# AFLAGS_MODULE = $(MODFLAGS)
+-
+-EXTRA_CFLAGS += -DCONFIG_FSM_MISC
+-EXTRA_CFLAGS += -DCONFIG_FSM_SYSFS
+-EXTRA_CFLAGS += -DCONFIG_FSM_CODEC
+-EXTRA_CFLAGS += -DCONFIG_FSM_FIRMWARE
+-EXTRA_CFLAGS += -DCONFIG_FSM_I2C
+-EXTRA_CFLAGS += -DCONFIG_FSM_STEREO
+-# EXTRA_CFLAGS += -DCONFIG_FSM_STUB
+-EXTRA_CFLAGS += -DCONFIG_FSM_FS1801
++# SPDX-License-Identifier: GPL-2.0
++ccflags-y += -DCONFIG_FSM_MISC
++ccflags-y += -DCONFIG_FSM_SYSFS
++ccflags-y += -DCONFIG_FSM_CODEC
++ccflags-y += -DCONFIG_FSM_FIRMWARE
++ccflags-y += -DCONFIG_FSM_I2C
++ccflags-y += -DCONFIG_FSM_STEREO
++ccflags-y += -DCONFIG_FSM_FS1801
+ 
+ snd-soc-fsm-objs := fsm_core.o
+ snd-soc-fsm-objs += fs1801.o
+diff --git a/sound/soc/codecs/fs18xx/fsm_class.c b/sound/soc/codecs/fs18xx/fsm_class.c
+index a70735596c3e..2265b17e3be4 100644
+--- a/sound/soc/codecs/fs18xx/fsm_class.c
++++ b/sound/soc/codecs/fs18xx/fsm_class.c
+@@ -16,8 +16,8 @@
+ 
+ static int g_fsm_class_inited;
+ 
+-static ssize_t fsm_re25_calib_show(struct class *class,
+-				struct class_attribute *attr, char *buf)
++static ssize_t fsm_re25_calib_show(const struct class *class,
++				const struct class_attribute *attr, char *buf)
+ {
+ 	struct fsm_cal_result result;
+ 	struct fsm_calib *data;
+@@ -31,16 +31,16 @@ static ssize_t fsm_re25_calib_show(struct class *class,
+ 		data = &result.data[dev];
+ 		// [addr,re25,errcode]
+ 		pr_info("%02X,%d,%d", data->addr, data->re25, data->errcode);
+-		len += scnprintf(buf + len, PAGE_SIZE, "[%02X,%d,%d]",
++		len += scnprintf(buf + len, PAGE_SIZE - len, "[%02X,%d,%d]",
+ 				data->addr, data->re25, data->errcode);
+ 	}
+-	len += scnprintf(buf + len, PAGE_SIZE, "\n");
++	len += scnprintf(buf + len, PAGE_SIZE - len, "\n");
+ 
+ 	return len;
+ }
+ 
+-static ssize_t fsm_re25_calib_store(struct class *class,
+-				struct class_attribute *attr, const char *buf, size_t count)
++static ssize_t fsm_re25_calib_store(const struct class *class,
++				const struct class_attribute *attr, const char *buf, size_t count)
+ {
+ 	int value = simple_strtoul(buf, NULL, 0);
+ 
+@@ -49,8 +49,8 @@ static ssize_t fsm_re25_calib_store(struct class *class,
+ 	return count;
+ }
+ 
+-static ssize_t fsm_f0_calib_show(struct class *class,
+-				struct class_attribute *attr, char *buf)
++static ssize_t fsm_f0_calib_show(const struct class *class,
++				const struct class_attribute *attr, char *buf)
+ {
+ 	struct fsm_cal_result result;
+ 	struct fsm_calib *data;
+@@ -64,35 +64,35 @@ static ssize_t fsm_f0_calib_show(struct class *class,
+ 		data = &result.data[dev];
+ 		// [addr,f0,errcode]
+ 		pr_info("%02X,%d,%d", data->addr, data->f0, data->errcode);
+-		len += scnprintf(buf + len, PAGE_SIZE, "[%02X,%d,%d]",
++		len += scnprintf(buf + len, PAGE_SIZE - len, "[%02X,%d,%d]",
+ 				data->addr, data->f0, data->errcode);
+ 	}
+-	len += scnprintf(buf + len, PAGE_SIZE, "\n");
++	len += scnprintf(buf + len, PAGE_SIZE - len, "\n");
+ 
+ 	return len;
+ }
+ 
+-static ssize_t fsm_f0_calib_store(struct class *class,
+-				struct class_attribute *attr, const char *buf, size_t len)
++static ssize_t fsm_f0_calib_store(const struct class *class,
++				const struct class_attribute *attr, const char *buf, size_t len)
+ {
+ 	fsm_f0_test();
+ 	return len;
+ }
+ 
+-static ssize_t fsm_reg_show(struct class *class,
+-				struct class_attribute *attr, char *buf)
++static ssize_t fsm_reg_show(const struct class *class,
++				const struct class_attribute *attr, char *buf)
+ {
+ 	return scnprintf(buf, PAGE_SIZE, "%s\n", __func__);
+ }
+ 
+-static ssize_t fsm_reg_store(struct class *class,
+-				struct class_attribute *attr, const char *buf, size_t len)
++static ssize_t fsm_reg_store(const struct class *class,
++				const struct class_attribute *attr, const char *buf, size_t len)
+ {
+ 	return 0;
+ }
+ 
+-static ssize_t fsm_dev_info_show(struct class *class,
+-				struct class_attribute *attr, char *buf)
++static ssize_t fsm_dev_info_show(const struct class *class,
++				const struct class_attribute *attr, char *buf)
+ {
+ 	fsm_version_t version;
+ 	struct preset_file *pfile;
+@@ -100,37 +100,22 @@ static ssize_t fsm_dev_info_show(struct class *class,
+ 	int len = 0;
+ 
+ 	fsm_get_version(&version);
+-	len  = scnprintf(buf + len, PAGE_SIZE, "version: %s\n",
++	len  = scnprintf(buf + len, PAGE_SIZE - len, "version: %s\n",
+ 			version.code_version);
+-	len += scnprintf(buf + len, PAGE_SIZE, "branch : %s\n",
++	len += scnprintf(buf + len, PAGE_SIZE - len, "branch : %s\n",
+ 			version.git_branch);
+-	len += scnprintf(buf + len, PAGE_SIZE, "commit : %s\n",
++	len += scnprintf(buf + len, PAGE_SIZE - len, "commit : %s\n",
+ 			version.git_commit);
+-	len += scnprintf(buf + len, PAGE_SIZE, "date   : %s\n",
++	len += scnprintf(buf + len, PAGE_SIZE - len, "date   : %s\n",
+ 			version.code_date);
+ 	pfile = fsm_get_presets();
+ 	dev_count = (pfile ? pfile->hdr.ndev : 0);
+-	len += scnprintf(buf + len, PAGE_SIZE, "device : %d\n",
++	len += scnprintf(buf + len, PAGE_SIZE - len, "device : %d\n",
+ 			dev_count);
+ 
+ 	return len;
+ }
+ 
+-#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 14, 0))
+-static struct class_attribute g_fsm_class_attrs[] = {
+-	__ATTR(re25, S_IRUGO|S_IWUSR, fsm_re25_calib_show, fsm_re25_calib_store),
+-	__ATTR(f0, S_IRUGO|S_IWUSR, fsm_f0_calib_show, fsm_f0_calib_store),
+-	__ATTR(reg, S_IRUGO|S_IWUSR, fsm_reg_show, fsm_reg_store),
+-	__ATTR(info, S_IRUGO, fsm_dev_info_show, NULL),
+-	__ATTR_NULL
+-};
+-
+-static struct class g_fsm_class = {
+-	.name = FSM_DRV_NAME,
+-	.class_attrs = g_fsm_class_attrs,
+-};
+-
+-#else
+ static CLASS_ATTR_RW(fsm_re25_calib);
+ static CLASS_ATTR_RW(fsm_f0_calib);
+ static CLASS_ATTR_RW(fsm_reg);
+@@ -150,7 +135,6 @@ struct class g_fsm_class = {
+ 	.name = FSM_DRV_NAME,
+ 	.class_groups = fsm_class_groups,
+ };
+-#endif
+ 
+ int fsm_sysfs_init(struct device *dev)
+ {
+diff --git a/sound/soc/codecs/fs18xx/fsm_codec.c b/sound/soc/codecs/fs18xx/fsm_codec.c
+index 7cf446fdfd8d..d7330fbd90e0 100644
+--- a/sound/soc/codecs/fs18xx/fsm_codec.c
++++ b/sound/soc/codecs/fs18xx/fsm_codec.c
+@@ -19,33 +19,14 @@
+ #include <linux/version.h>
+ 
+ /* use hrtimer for bsg monitor */
+-#define FSM_USE_HRTIMER
+ #define FSM_MONITOR_PEROID (3000) // ms
+ 
+ struct fsm_codec {
+-#ifdef FSM_USE_HRTIMER
+ 	struct hrtimer timer;
+ 	struct work_struct monitor_work;
+ 	atomic_t running;
+-#else
+-	struct workqueue_struct *codec_wq;
+-	struct delayed_work codec_monitor;
+-#endif
+ };
+ 
+-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0))
+-#define snd_soc_codec              snd_soc_component
+-#define snd_soc_add_codec_controls snd_soc_add_component_controls
+-#define snd_soc_register_codec     snd_soc_register_component
+-#define snd_soc_unregister_codec   snd_soc_unregister_component
+-#define snd_soc_codec_driver       snd_soc_component_driver
+-#define remove_ret_type void
+-#define remove_ret_val
+-#else
+-#define remove_ret_type int
+-#define remove_ret_val (0)
+-#endif
+-
+ /* Supported rates and data formats */
+ #define FSM_RATES SNDRV_PCM_RATE_8000_48000
+ #define FSM_FORMATS	(SNDRV_PCM_FMTBIT_S16_LE | SNDRV_PCM_FMTBIT_S24_LE \
+@@ -223,32 +204,6 @@ int fsm_init_put(struct snd_kcontrol *kcontrol,
+ 	return 0;
+ }
+ 
+-#if 0
+-static int fsm_show_firmware_status(struct snd_kcontrol *kcontrol,
+-			struct snd_ctl_elem_value *ucontrol)
+-{
+-	//ucontrol->value.integer.value[0] = g_fs16xx_firmware_status;
+-	//pr_info("g_fs16xx_firmware_status=%d\n", g_fs16xx_firmware_status);
+-	return 0;
+-}
+-
+-static int fsm_load_firmware(struct snd_kcontrol *kcontrol,
+-			struct snd_ctl_elem_value *ucontrol)
+-{
+-	int ret = 0;
+-	fsm_config_t *cfg = fsm_get_config();
+-	pr_info("%s\n enter\n", __func__);
+-
+-	ret = fsm_firmware_init(cfg->fw_name);
+-	if (ret) {
+-		// firmware init fail, it will try in speaker on again
+-		pr_info("firmware init fail:%d", ret);
+-	}
+-
+-	return ret;
+-}
+-#endif
+-
+ static const struct snd_kcontrol_new fsm_snd_controls[] = {
+ 	SOC_SINGLE_EXT("FSM_Init", SND_SOC_NOPM, 0, 1, 0,
+ 			fsm_init_get, fsm_init_put),
+@@ -280,22 +235,16 @@ static const struct snd_soc_dapm_route fsm_dapm_routes_common[] = {
+ };
+ 
+ static struct snd_soc_dapm_context *snd_soc_fsm_get_dapm(
+-		struct snd_soc_codec *codec)
++		struct snd_soc_component *codec)
+ {
+-#if (LINUX_VERSION_CODE < KERNEL_VERSION(4, 4, 0))
+-	return &codec->dapm;
+-#elif (LINUX_VERSION_CODE < KERNEL_VERSION(4, 19, 0))
+-	return snd_soc_codec_get_dapm(codec);
+-#else
+ 	return snd_soc_component_get_dapm(codec);
+-#endif
+ }
+ 
+-static int fsm_add_widgets(struct snd_soc_codec *codec)
++static int fsm_add_widgets(struct snd_soc_component *codec)
+ {
+ 	struct snd_soc_dapm_context *dapm = snd_soc_fsm_get_dapm(codec);
+ 
+-	snd_soc_add_codec_controls(codec, fsm_snd_controls,
++	snd_soc_add_component_controls(codec, fsm_snd_controls,
+ 				ARRAY_SIZE(fsm_snd_controls));
+ 	snd_soc_dapm_new_controls(dapm, fsm_dapm_widgets_common,
+ 				ARRAY_SIZE(fsm_dapm_widgets_common));
+@@ -305,7 +254,7 @@ static int fsm_add_widgets(struct snd_soc_codec *codec)
+ }
+ 
+ //#if LINUX_VERSION_CODE < KERNEL_VERSION(3,16,0)
+-//static struct snd_soc_codec *snd_soc_kcontrol_codec(
++//static struct snd_soc_component *snd_soc_kcontrol_codec(
+ //			struct snd_kcontrol *kcontrol)
+ //{
+ //	return snd_kcontrol_chip(kcontrol);
+@@ -335,7 +284,6 @@ static int fsm_startup(struct snd_pcm_substream *substream,
+ 	return ret;
+ }
+ 
+-
+ static void fsm_shutdown(struct snd_pcm_substream *substream,
+ 			struct snd_soc_dai *dai)
+ {
+@@ -412,7 +360,6 @@ static int fsm_hw_params(struct snd_pcm_substream *substream,
+ 	return 0;
+ }
+ 
+-#ifdef FSM_USE_HRTIMER
+ static enum hrtimer_restart fsm_timer_callback(struct hrtimer *timer)
+ {
+ 	struct fsm_codec *fsm_codec = g_fsm_codec;
+@@ -461,28 +408,14 @@ int fsm_set_codec_monitor(struct fsm_codec *fsm_codec, bool enable)
+ 	}
+ 	if (enable) {
+ 		cfg->skip_monitor = false;
+-#ifdef FSM_USE_HRTIMER
+ 		fsm_set_timer(fsm_codec, true);
+-#else
+-		if (fsm_codec->codec_wq) {
+-			queue_delayed_work(fsm_codec->codec_wq,
+-				&fsm_codec->codec_monitor, 5*HZ);
+-		}
+-#endif
+ 	} else {
+ 		cfg->skip_monitor = true;
+-#ifdef FSM_USE_HRTIMER
+ 		fsm_set_timer(fsm_codec, false);
+-#else
+-		if (delayed_work_pending(&fsm_codec->codec_monitor)) {
+-			cancel_delayed_work_sync(&fsm_codec->codec_monitor);
+-		}
+-#endif
+ 	}
+ 
+ 	return 0;
+ }
+-#endif
+ 
+ static void fsm_codec_monitor(struct work_struct *work)
+ {
+@@ -497,14 +430,7 @@ static void fsm_codec_monitor(struct work_struct *work)
+ 	}
+ 	fsm_batv_monitor();
+ 	/* reschedule */
+-#ifdef FSM_USE_HRTIMER
+ 	fsm_set_timer(fsm_codec, true);
+-#else
+-	if (fsm_codec->codec_wq) {
+-		queue_delayed_work(fsm_codec->codec_wq, &fsm_codec->codec_monitor,
+-			3*HZ);
+-	}
+-#endif
+ }
+ 
+ static int fsm_mute_stream(struct snd_soc_dai *dai, int mute, int stream)
+@@ -527,32 +453,6 @@ static int fsm_mute_stream(struct snd_soc_dai *dai, int mute, int stream)
+ 	return 0;
+ }
+ 
+-#ifdef FSM_UNUSED_CODE
+-static int fsm_digital_mute(struct snd_soc_dai *dai, int mute)
+-{
+-	return fsm_mute_stream(dai, mute, SNDRV_PCM_STREAM_PLAYBACK);
+-}
+-
+-static int fsm_trigger(struct snd_pcm_substream *substream,
+-			int cmd, struct snd_soc_dai *dai)
+-{
+-	switch (cmd) {
+-	case SNDRV_PCM_TRIGGER_START:
+-		break;
+-	case SNDRV_PCM_TRIGGER_STOP:
+-		break;
+-	case SNDRV_PCM_TRIGGER_RESUME:
+-	case SNDRV_PCM_TRIGGER_PAUSE_RELEASE:
+-	case SNDRV_PCM_TRIGGER_SUSPEND:
+-	case SNDRV_PCM_TRIGGER_PAUSE_PUSH:
+-		break;
+-	default:
+-		return -EINVAL;
+-	}
+-	return 0;
+-}
+-#endif
+-
+ static const struct snd_soc_dai_ops fsm_aif_dai_ops = {
+ 	.startup      = fsm_startup,
+ 	.set_fmt      = fsm_set_fmt,
+@@ -583,15 +483,13 @@ static struct snd_soc_dai_driver fsm_aif_dai[] = {
+ 			.formats = FSM_FORMATS,
+ 		},
+ 		.ops = &fsm_aif_dai_ops,
+-		.symmetric_rates = 1,
+-#if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 14, 0)
++		.symmetric_rate = 1,
+ 		.symmetric_channels = 1,
+-		.symmetric_samplebits = 1,
+-#endif
++		.symmetric_sample_bits = 1,
+ 	},
+ };
+ 
+-static int fsm_codec_probe(struct snd_soc_codec *codec)
++static int fsm_codec_probe(struct snd_soc_component *codec)
+ {
+ 	fsm_config_t *cfg = fsm_get_config();
+ 	struct fsm_codec *fsm_codec;
+@@ -609,15 +507,10 @@ static int fsm_codec_probe(struct snd_soc_codec *codec)
+ 		pr_info("allocate memory fail");
+ 		return -EINVAL;
+ 	}
+-#ifdef FSM_USE_HRTIMER
+ 	hrtimer_setup(&fsm_codec->timer, fsm_timer_callback,
+ 		      CLOCK_MONOTONIC, HRTIMER_MODE_REL);
+ 	INIT_WORK(&fsm_codec->monitor_work, fsm_codec_monitor);
+ 	atomic_set(&fsm_codec->running, 0);
+-#else
+-	fsm_codec->codec_wq = create_singlethread_workqueue("fs16xx");
+-	INIT_DELAYED_WORK(&fsm_codec->codec_monitor, fsm_codec_monitor);
+-#endif
+ 	g_fsm_codec = fsm_codec;
+ 	pr_info("codec registered");
+ 
+@@ -625,26 +518,20 @@ static int fsm_codec_probe(struct snd_soc_codec *codec)
+ 	return ret;
+ }
+ 
+-static remove_ret_type fsm_codec_remove(struct snd_soc_codec *codec)
++static void fsm_codec_remove(struct snd_soc_component *codec)
+ {
+ 	struct fsm_codec *fsm_codec = g_fsm_codec;
+ 
+ 	if (fsm_codec) {
+-#ifdef FSM_USE_HRTIMER
+ 		fsm_set_timer(fsm_codec, false);
+-#else
+-		cancel_delayed_work_sync(&fsm_codec->codec_monitor);
+-		destroy_workqueue(fsm_codec->codec_wq);
+-#endif
+ 		devm_kfree(codec->dev, fsm_codec);
+ 	}
+ 	if (codec && fsm_get_pdev() == codec->dev) {
+ 		fsm_firmware_deinit();
+ 	}
+-	return remove_ret_val;
+ }
+ 
+-static struct snd_soc_codec_driver soc_codec_dev_fsm = {
++static struct snd_soc_component_driver soc_codec_dev_fsm = {
+ 	.probe  = fsm_codec_probe,
+ 	.remove = fsm_codec_remove,
+ };
+@@ -664,7 +551,7 @@ int fsm_codec_register(struct device *dev, int id)
+ 		pr_info("invalid id: %d", id);
+ 		return -EINVAL;
+ 	}
+-	ret = snd_soc_register_codec(dev, &soc_codec_dev_fsm,
++	ret = snd_soc_register_component(dev, &soc_codec_dev_fsm,
+ 			&fsm_aif_dai[id], 1);
+ 	if (ret < 0) {
+ 		dev_info(dev, "failed to register CODEC DAI: %d", ret);
+@@ -684,7 +571,7 @@ void fsm_codec_unregister(struct device *dev)
+ 	if (!cfg || !cfg->codec_inited) {
+ 		return;
+ 	}
+-	snd_soc_unregister_codec(dev);
++	snd_soc_unregister_component(dev);
+ 	cfg->codec_inited--;
+ }
+ #endif
+diff --git a/sound/soc/codecs/fs18xx/fsm_i2c.c b/sound/soc/codecs/fs18xx/fsm_i2c.c
+index 0a497c634998..b90c7a6cb774 100644
+--- a/sound/soc/codecs/fs18xx/fsm_i2c.c
++++ b/sound/soc/codecs/fs18xx/fsm_i2c.c
+@@ -4,6 +4,7 @@
+  * Copyright (C) Fourier Semiconductor Inc. 2016-2020. All rights reserved.
+  */
+ #include "fsm_public.h"
++#include "../../mediatek/common/mtk-sp-spk-amp.h"
+ #include <linux/module.h>
+ #include <linux/moduleparam.h>
+ #include <linux/gpio.h>
+@@ -414,9 +415,9 @@ static const struct of_device_id fsm_match_tbl[] = {
+ };
+ #endif
+ 
+-int fsm_i2c_probe(struct i2c_client *i2c,
+-			const struct i2c_device_id *id)
++int fsm_i2c_probe(struct i2c_client *i2c)
+ {
++	const struct i2c_device_id *id = i2c_client_get_device_id(i2c);
+ 	fsm_config_t *cfg = fsm_get_config();
+ 	fsm_dev_t *fsm_dev;
+ 	int ret;
+@@ -487,6 +488,7 @@ int fsm_i2c_probe(struct i2c_client *i2c,
+ 			pr_info("dev_set_name fialed");
+ 		}
+ 		fsm_codec_register(&i2c->dev, fsm_dev->id);
++		mtk_spk_set_type(MTK_SPK_FOURSEMI_FS18XX);
+ 	}
+ 
+ 	dev_info(&i2c->dev, "i2c probe completed");
+@@ -494,14 +496,14 @@ int fsm_i2c_probe(struct i2c_client *i2c,
+ 	return 0;
+ }
+ 
+-int fsm_i2c_remove(struct i2c_client *i2c)
++void fsm_i2c_remove(struct i2c_client *i2c)
+ {
+ 	fsm_dev_t *fsm_dev = i2c_get_clientdata(i2c);
+ 
+ 	pr_debug("enter");
+ 	if (fsm_dev == NULL) {
+ 		pr_info("bad parameter");
+-		return -EINVAL;
++		return;
+ 	}
+ 	if (fsm_dev->fsm_wq) {
+ 		cancel_delayed_work_sync(&fsm_dev->interrupt_work);
+@@ -520,16 +522,8 @@ int fsm_i2c_remove(struct i2c_client *i2c)
+ 
+ 	fsm_remove(fsm_dev);
+ 	fsm_vddd_off();
+-	if (gpio_is_valid(fsm_dev->irq_gpio)) {
+-		devm_gpio_free(&i2c->dev, fsm_dev->irq_gpio);
+-	}
+-	if (gpio_is_valid(fsm_dev->rst_gpio)) {
+-		devm_gpio_free(&i2c->dev, fsm_dev->rst_gpio);
+-	}
+-	devm_kfree(&i2c->dev, fsm_dev);
+ 	dev_info(&i2c->dev, "i2c removed");
+ 
+-	return 0;
+ }
+ 
+ 
+@@ -592,19 +586,6 @@ static struct i2c_driver fsm_i2c_driver = {
+ 	.id_table = fsm_i2c_id,
+ };
+ 
+-int exfsm_i2c_probe(struct i2c_client *i2c,
+-			const struct i2c_device_id *id)
+-{
+-	return fsm_i2c_probe(i2c, id);
+-}
+-EXPORT_SYMBOL(exfsm_i2c_probe);
+-
+-int exfsm_i2c_remove(struct i2c_client *i2c)
+-{
+-	return fsm_i2c_remove(i2c);
+-}
+-EXPORT_SYMBOL(exfsm_i2c_remove);
+-
+ int fsm_i2c_init(void)
+ {
+ 	return i2c_add_driver(&fsm_i2c_driver);
+diff --git a/sound/soc/codecs/fs18xx/fsm_misc.c b/sound/soc/codecs/fs18xx/fsm_misc.c
+index 96bfb1ff5400..29c23147bfe7 100644
+--- a/sound/soc/codecs/fs18xx/fsm_misc.c
++++ b/sound/soc/codecs/fs18xx/fsm_misc.c
+@@ -57,9 +57,9 @@ static int fsm_misc_check_params(unsigned int cmd, unsigned long arg)
+ 	}
+ 
+ 	if (_IOC_DIR(cmd) & _IOC_READ) {
+-		ret = !access_ok(VERIFY_WRITE, (void __user *)arg, _IOC_SIZE(cmd));
++		ret = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
+ 	} else if (_IOC_DIR(cmd) & _IOC_WRITE) {
+-		ret = !access_ok(VERIFY_READ, (void __user *)arg, _IOC_SIZE(cmd));
++		ret = !access_ok((void __user *)arg, _IOC_SIZE(cmd));
+ 	}
+ 
+ 	return (ret ? -EFAULT : 0);
+diff --git a/sound/soc/mediatek/common/mtk-sp-spk-amp.c b/sound/soc/mediatek/common/mtk-sp-spk-amp.c
+index 8e9472574932..6d34a69bc578 100644
+--- a/sound/soc/mediatek/common/mtk-sp-spk-amp.c
++++ b/sound/soc/mediatek/common/mtk-sp-spk-amp.c
+@@ -81,6 +81,12 @@ static struct mtk_spk_i2c_ctrl mtk_spk_list[MTK_SPK_TYPE_NUM] = {
+ 		.codec_name = "tfa98xx",
+ 	},
+ #endif /* CONFIG_SND_SOC_TFA9874 */
++#if IS_ENABLED(CONFIG_SND_SOC_FS16XX)
++	[MTK_SPK_FOURSEMI_FS18XX] = {
++		.codec_dai_name = "fs16xx-aif",
++		.codec_name = "fs16xx",
++	},
++#endif
+ };
+ 
+ static int mtk_spk_i2c_probe(struct i2c_client *client)
+diff --git a/sound/soc/mediatek/common/mtk-sp-spk-amp.h b/sound/soc/mediatek/common/mtk-sp-spk-amp.h
+index a1ee5e1ed309..2acd3d0f4346 100644
+--- a/sound/soc/mediatek/common/mtk-sp-spk-amp.h
++++ b/sound/soc/mediatek/common/mtk-sp-spk-amp.h
+@@ -22,6 +22,7 @@ struct mtk_spk_i2c_ctrl {
+ #define MTK_SPK_MEDIATEK_RT5512_STR "MTK_SPK_MEDIATEK_RT5512"
+ #define MTK_SPK_NXP_TFA98XX_STR "MTK_SPK_NXP_TFAXXXX"
+ #define MTK_SPK_AW_AW882XX_STR "MTK_SPK_AW_AW882XX"
++#define MTK_SPK_FOURSEMI_FS18XX_STR "MTK_SPK_FOURSEMI_FS18XX"
+ 
+ #define MTK_SPK_I2S_0_STR "MTK_SPK_I2S_0"
+ #define MTK_SPK_I2S_1_STR "MTK_SPK_I2S_1"
+@@ -41,6 +42,7 @@ enum mtk_spk_type {
+ 	MTK_SPK_NXP_TFA98XX,
+ 	MTK_SPK_MEDIATEK_RT5512,
+ 	MTK_SPK_AW_AW882XX,
++	MTK_SPK_FOURSEMI_FS18XX,
+ 	MTK_SPK_TYPE_NUM
+ };
+ 
+diff --git a/sound/soc/mediatek/mt6877/mt6877-mt6359.c b/sound/soc/mediatek/mt6877/mt6877-mt6359.c
+index 5d7bc21476d4..af29e96e2746 100644
+--- a/sound/soc/mediatek/mt6877/mt6877-mt6359.c
++++ b/sound/soc/mediatek/mt6877/mt6877-mt6359.c
+@@ -56,7 +56,8 @@ static const char *const mt6877_spk_type_str[] = {MTK_SPK_NOT_SMARTPA_STR,
+ 						  MTK_SPK_MEDIATEK_MT6660_STR,
+ 						  MTK_SPK_NXP_TFA98XX_STR,
+ 						  MTK_SPK_MEDIATEK_RT5512_STR,
+-						  MTK_SPK_AW_AW882XX_STR
++						  MTK_SPK_AW_AW882XX_STR,
++						  MTK_SPK_FOURSEMI_FS18XX_STR
+ 						  };
+ static const char *const
+ 	mt6877_spk_i2s_type_str[] = {MTK_SPK_I2S_0_STR,
+@@ -1399,6 +1400,30 @@ static struct snd_soc_card mt6877_mt6359_soc_card = {
+ 	.num_dapm_routes = ARRAY_SIZE(mt6877_mt6359_routes),
+ };
+ 
++/* The codecs are gone with the probe, the DAI links are static */
++static void mt6877_mt6359_put_spk_codecs(void *data)
++{
++	struct snd_soc_dai_link *dai_link = data;
++
++	snd_soc_of_put_dai_link_codecs(dai_link);
++	dai_link->codecs = NULL;
++	dai_link->num_codecs = 0;
++}
++
++static int mt6877_mt6359_get_spk_codecs(struct device *dev,
++					struct device_node *node,
++					struct snd_soc_dai_link *dai_link)
++{
++	int ret;
++
++	ret = snd_soc_of_get_dai_link_codecs(dev, node, dai_link);
++	if (ret < 0)
++		return ret;
++
++	return devm_add_action_or_reset(dev, mt6877_mt6359_put_spk_codecs,
++					dai_link);
++}
++
+ static int mt6877_mt6359_dev_probe(struct platform_device *pdev)
+ {
+ 	struct snd_soc_card *card = &mt6877_mt6359_soc_card;
+@@ -1448,20 +1473,15 @@ static int mt6877_mt6359_dev_probe(struct platform_device *pdev)
+ 				"spk_codec of_get_child_by_name fail\n");
+ 			return -EINVAL;
+ 		}
+-		ret = snd_soc_of_get_dai_link_codecs(
+-				&pdev->dev, spk_node, spk_out_dai_link);
+-		if (ret < 0) {
+-			dev_err(&pdev->dev,
+-				"i2s out get_dai_link_codecs fail\n");
+-			return -EINVAL;
+-		}
+-		ret = snd_soc_of_get_dai_link_codecs(
+-				&pdev->dev, spk_node, spk_iv_dai_link);
+-		if (ret < 0) {
+-			dev_err(&pdev->dev,
+-				"i2s in get_dai_link_codecs fail\n");
+-			return -EINVAL;
+-		}
++		ret = mt6877_mt6359_get_spk_codecs(&pdev->dev, spk_node,
++						   spk_out_dai_link);
++		if (!ret)
++			ret = mt6877_mt6359_get_spk_codecs(&pdev->dev, spk_node,
++							   spk_iv_dai_link);
++		of_node_put(spk_node);
++		if (ret)
++			return dev_err_probe(&pdev->dev, ret,
++					     "failed to get the speaker codecs\n");
+ #endif
+ 	}
+ 

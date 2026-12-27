@@ -1,0 +1,229 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 02:58:28 +0700
+Subject: [PATCH] drm/mediatek: Accept the layering request for four displays
+
+The composer asks for the overlay of each layer with
+DRM_IOCTL_MTK_LAYERING_RULE. The request of current vendor images has
+room for four displays and two more fields, as in the v4.19 kernel of
+the phones. This driver only knows the older one with three displays,
+and DRM takes requests of any size.
+
+So it read the number of layers from the display modes, found nothing to
+do and reported success. No layer of the composer got an overlay, the
+screen stayed on the last picture.
+
+Use the current layout. Tell the older one by its size and convert it,
+the stock vendor image still uses that.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/gpu/drm/mediatek/mtk_drm_drv.c        | 11 ++-
+ .../gpu/drm/mediatek/mtk_layering_rule_base.c | 67 ++++++++++++++++---
+ .../gpu/drm/mediatek/mtk_layering_rule_base.h | 16 +++++
+ include/uapi/drm/mediatek_drm.h               | 18 +++--
+ 4 files changed, 95 insertions(+), 17 deletions(-)
+
+diff --git a/drivers/gpu/drm/mediatek/mtk_drm_drv.c b/drivers/gpu/drm/mediatek/mtk_drm_drv.c
+index 1823d6450519..12d2c7950d9f 100644
+--- a/drivers/gpu/drm/mediatek/mtk_drm_drv.c
++++ b/drivers/gpu/drm/mediatek/mtk_drm_drv.c
+@@ -3360,11 +3360,20 @@ long mtk_drm_compat_ioctl(struct file *filp, unsigned int cmd, unsigned long arg
+ }
+ #endif
+ 
++static long mtk_drm_ioctl(struct file *filp, unsigned int cmd, unsigned long arg)
++{
++	if (DRM_IOCTL_NR(cmd) == DRM_COMMAND_BASE + DRM_MTK_LAYERING_RULE &&
++	    _IOC_SIZE(cmd) == sizeof(struct drm_mtk_layering_info_v1))
++		return mtk_layering_rule_ioctl_v1(filp, arg);
++
++	return drm_ioctl(filp, cmd, arg);
++}
++
+ static const struct file_operations mtk_drm_fops = {
+ 	.owner = THIS_MODULE,
+ 	.open = drm_open,
+ 	.release = drm_release,
+-	.unlocked_ioctl = drm_ioctl,
++	.unlocked_ioctl = mtk_drm_ioctl,
+ 	.mmap = mtk_drm_gem_mmap,
+ 	.poll = drm_poll,
+ 	.read = drm_read,
+diff --git a/drivers/gpu/drm/mediatek/mtk_layering_rule_base.c b/drivers/gpu/drm/mediatek/mtk_layering_rule_base.c
+index 13ea7e3895c5..cd95df33d7d3 100644
+--- a/drivers/gpu/drm/mediatek/mtk_layering_rule_base.c
++++ b/drivers/gpu/drm/mediatek/mtk_layering_rule_base.c
+@@ -3156,21 +3156,66 @@ int mtk_layering_rule_ioctl(struct drm_device *dev, void *data,
+ 	return 0;
+ }
+ 
++int mtk_layering_rule_ioctl_v1(struct file *file, unsigned long arg)
++{
++	struct drm_mtk_layering_info_v1 v1;
++	struct drm_mtk_layering_info data = {};
++	int ret, i;
++
++	if (copy_from_user(&v1, (void __user *)arg, sizeof(v1)))
++		return -EFAULT;
++
++	for (i = 0; i < ARRAY_SIZE(v1.input_config); i++) {
++		data.input_config[i] = v1.input_config[i];
++		data.disp_mode[i] = v1.disp_mode[i];
++		data.disp_mode_idx[i] = v1.disp_mode_idx[i];
++		data.layer_num[i] = v1.layer_num[i];
++		data.gles_head[i] = v1.gles_head[i];
++		data.gles_tail[i] = v1.gles_tail[i];
++		data.mml_cfg[i] = v1.mml_cfg[i];
++	}
++	data.hrt_num = v1.hrt_num;
++	data.res_idx = v1.res_idx;
++	data.hrt_weight = v1.hrt_weight;
++	data.hrt_idx = v1.hrt_idx;
++
++	ret = drm_ioctl_kernel(file, mtk_layering_rule_ioctl, &data,
++			       DRM_AUTH | DRM_RENDER_ALLOW);
++	if (ret)
++		return ret;
++
++	for (i = 0; i < ARRAY_SIZE(v1.input_config); i++) {
++		v1.disp_mode[i] = data.disp_mode[i];
++		v1.disp_mode_idx[i] = data.disp_mode_idx[i];
++		v1.layer_num[i] = data.layer_num[i];
++		v1.gles_head[i] = data.gles_head[i];
++		v1.gles_tail[i] = data.gles_tail[i];
++	}
++	v1.hrt_num = data.hrt_num;
++	v1.res_idx = data.res_idx;
++	v1.hrt_weight = data.hrt_weight;
++	v1.hrt_idx = data.hrt_idx;
++
++	return copy_to_user((void __user *)arg, &v1, sizeof(v1)) ? -EFAULT : 0;
++}
++
+ #if IS_ENABLED(CONFIG_COMPAT)
+ struct drm_mtk_layering_info_32 {
+-	compat_uptr_t input_config[3];
+-	int disp_mode[3];
++	compat_uptr_t input_config[LYE_CRTC];
++	int disp_mode[LYE_CRTC];
+ 	/* index of crtc display mode including resolution, fps... */
+-	int disp_mode_idx[3];
+-	int layer_num[3];
+-	int gles_head[3];
+-	int gles_tail[3];
++	int disp_mode_idx[LYE_CRTC];
++	int layer_num[LYE_CRTC];
++	int gles_head[LYE_CRTC];
++	int gles_tail[LYE_CRTC];
+ 	int hrt_num;
++	uint32_t disp_idx;
++	uint32_t disp_list;
+ 	/* res_idx: SF/HWC selects which resolution to use */
+ 	int res_idx;
+ 	uint32_t hrt_weight;
+ 	uint32_t hrt_idx;
+-	compat_uptr_t mml_frame_info[3];
++	compat_uptr_t mml_frame_info[LYE_CRTC];
+ };
+ 
+ int mtk_layering_rule_ioctl_compat(struct file *file, unsigned int cmd,
+@@ -3182,7 +3227,7 @@ int mtk_layering_rule_ioctl_compat(struct file *file, unsigned int cmd,
+ 
+ 	if (copy_from_user(&data32, (void __user *)arg, sizeof(data32)))
+ 		return -EFAULT;
+-	for (i = 0; i < 3; i++) {
++	for (i = 0; i < LYE_CRTC; i++) {
+ 		data.input_config[i] = compat_ptr(data32.input_config[i]);
+ 		data.disp_mode[i] = data32.disp_mode[i];
+ 		data.disp_mode_idx[i] = data32.disp_mode_idx[i];
+@@ -3191,6 +3236,8 @@ int mtk_layering_rule_ioctl_compat(struct file *file, unsigned int cmd,
+ 		data.gles_tail[i] = data32.gles_tail[i];
+ 	}
+ 	data.hrt_num = data32.hrt_num;
++	data.disp_idx = data32.disp_idx;
++	data.disp_list = data32.disp_list;
+ 	data.res_idx = data32.res_idx;
+ 	data.hrt_weight = data32.hrt_weight;
+ 	data.hrt_idx = data32.hrt_idx;
+@@ -3200,7 +3247,7 @@ int mtk_layering_rule_ioctl_compat(struct file *file, unsigned int cmd,
+ 	if (err)
+ 		return err;
+ 
+-	for (i = 0; i < 3; i++) {
++	for (i = 0; i < LYE_CRTC; i++) {
+ 		//data32.input_config[i] = ptr_to_compat(data.input_config[i]);
+ 		data32.disp_mode[i] = data.disp_mode[i];
+ 		data32.disp_mode_idx[i] = data.disp_mode_idx[i];
+@@ -3209,6 +3256,8 @@ int mtk_layering_rule_ioctl_compat(struct file *file, unsigned int cmd,
+ 		data32.gles_tail[i] = data.gles_tail[i];
+ 	}
+ 	data32.hrt_num = data.hrt_num;
++	data32.disp_idx = data.disp_idx;
++	data32.disp_list = data.disp_list;
+ 	data32.res_idx = data.res_idx;
+ 	data32.hrt_weight = data.hrt_weight;
+ 	data32.hrt_idx = data.hrt_idx;
+diff --git a/drivers/gpu/drm/mediatek/mtk_layering_rule_base.h b/drivers/gpu/drm/mediatek/mtk_layering_rule_base.h
+index 1553d2629db0..30556ea10e72 100644
+--- a/drivers/gpu/drm/mediatek/mtk_layering_rule_base.h
++++ b/drivers/gpu/drm/mediatek/mtk_layering_rule_base.h
+@@ -213,6 +213,22 @@ void mtk_rollback_compress_layer_to_GPU(struct drm_mtk_layering_info *disp_info,
+ 					int disp_idx, int i);
+ bool mtk_is_layer_id_valid(struct drm_mtk_layering_info *disp_info,
+ 			   int disp_idx, int i);
++/* The request of older composers, for three displays */
++struct drm_mtk_layering_info_v1 {
++	struct drm_mtk_layer_config __user *input_config[3];
++	int disp_mode[3];
++	int disp_mode_idx[3];
++	int layer_num[3];
++	int gles_head[3];
++	int gles_tail[3];
++	int hrt_num;
++	int res_idx;
++	uint32_t hrt_weight;
++	uint32_t hrt_idx;
++	struct mml_frame_info *mml_cfg[3];
++};
++
++int mtk_layering_rule_ioctl_v1(struct file *file, unsigned long arg);
+ int mtk_layering_rule_ioctl(struct drm_device *drm, void *data,
+ 	struct drm_file *file_priv);
+ #if IS_ENABLED(CONFIG_COMPAT)
+diff --git a/include/uapi/drm/mediatek_drm.h b/include/uapi/drm/mediatek_drm.h
+index 9d655b9b7280..f02b0e6bb7a3 100644
+--- a/include/uapi/drm/mediatek_drm.h
++++ b/include/uapi/drm/mediatek_drm.h
+@@ -565,20 +565,24 @@ struct drm_mtk_layer_config {
+ 	__u8 secure;
+ };
+ 
++#define LYE_CRTC 4
++
+ struct drm_mtk_layering_info {
+-	struct drm_mtk_layer_config __user *input_config[3];
+-	int disp_mode[3];
++	struct drm_mtk_layer_config __user *input_config[LYE_CRTC];
++	int disp_mode[LYE_CRTC];
+ 	/* index of crtc display mode including resolution, fps... */
+-	int disp_mode_idx[3];
+-	int layer_num[3];
+-	int gles_head[3];
+-	int gles_tail[3];
++	int disp_mode_idx[LYE_CRTC];
++	int layer_num[LYE_CRTC];
++	int gles_head[LYE_CRTC];
++	int gles_tail[LYE_CRTC];
+ 	int hrt_num;
++	__u32 disp_idx;
++	__u32 disp_list;
+ 	/* res_idx: SF/HWC selects which resolution to use */
+ 	int res_idx;
+ 	uint32_t hrt_weight;
+ 	uint32_t hrt_idx;
+-	struct mml_frame_info *mml_cfg[3];
++	struct mml_frame_info *mml_cfg[LYE_CRTC];
+ };
+ 
+ /**

@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 01:56:17 +0700
+Subject: [PATCH] misc: mediatek: eccci: Use a flexible array for the event
+ data
+
+The copy into the zero-length array sets off the check of memcpy() when
+the modem starts:
+
+  memcpy: detected field-spanning write (size 240) of single field
+  "event->data" at drivers/misc/mediatek/eccci/fsm/ccci_fsm.c:297
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/misc/mediatek/eccci/fsm/ccci_fsm_internal.h | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/drivers/misc/mediatek/eccci/fsm/ccci_fsm_internal.h b/drivers/misc/mediatek/eccci/fsm/ccci_fsm_internal.h
+index 26315f6bd6d2..cd947b971ff6 100644
+--- a/drivers/misc/mediatek/eccci/fsm/ccci_fsm_internal.h
++++ b/drivers/misc/mediatek/eccci/fsm/ccci_fsm_internal.h
+@@ -229,7 +229,7 @@ struct ccci_fsm_event {
+ 	struct list_head entry;
+ 	enum CCCI_FSM_EVENT event_id;
+ 	unsigned int length;
+-	unsigned char data[0];
++	unsigned char data[];
+ };
+ 
+ struct ccci_fsm_command {

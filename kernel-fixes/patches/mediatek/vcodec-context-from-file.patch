@@ -1,0 +1,274 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 01:55:19 +0700
+Subject: [PATCH] media: mtk-vcodec: Get the context from the file
+
+The V4L2 core does not pass the file handle to the ioctl handlers any
+more since commit 0f1a7facb64a ("media: v4l2-ioctl: Stop passing fh
+pointer to ioctl handlers"), the argument is NULL. The first ioctl of
+the media service took the kernel down:
+
+  Unable to handle kernel NULL pointer dereference at 0000000000000270
+  pc : vdec_if_get_param+0x1c/0x120
+  lr : vidioc_enum_framesizes+0x8c/0x244
+   v4l_stub_enum_framesizes+0x34/0x44
+   __video_do_ioctl+0x374/0x3d8
+
+Look the context up in the file, as the other drivers do.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ .../platform/mtk-vcodec/mtk_vcodec_dec.c      | 24 ++++++++---------
+ .../platform/mtk-vcodec/mtk_vcodec_drv.h      |  5 ++++
+ .../platform/mtk-vcodec/mtk_vcodec_enc.c      | 26 +++++++++----------
+ 3 files changed, 30 insertions(+), 25 deletions(-)
+
+diff --git a/drivers/media/platform/mtk-vcodec/mtk_vcodec_dec.c b/drivers/media/platform/mtk-vcodec/mtk_vcodec_dec.c
+index d42ab5e10ecf..35e3720e4497 100644
+--- a/drivers/media/platform/mtk-vcodec/mtk_vcodec_dec.c
++++ b/drivers/media/platform/mtk-vcodec/mtk_vcodec_dec.c
+@@ -869,7 +869,7 @@ static int vidioc_try_decoder_cmd(struct file *file, void *priv,
+ static int vidioc_decoder_cmd(struct file *file, void *priv,
+ 	struct v4l2_decoder_cmd *cmd)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct vb2_queue *src_vq, *dst_vq;
+ 	int ret;
+ 
+@@ -1163,7 +1163,7 @@ static int mtk_vdec_set_param(struct mtk_vcodec_ctx *ctx)
+ static int vidioc_vdec_qbuf(struct file *file, void *priv,
+ 							struct v4l2_buffer *buf)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct vb2_queue *vq;
+ 	struct vb2_buffer *vb;
+ 	struct mtk_video_dec_buf *mtkbuf;
+@@ -1242,7 +1242,7 @@ static int vidioc_vdec_dqbuf(struct file *file, void *priv,
+ 	struct v4l2_buffer *buf)
+ {
+ 	int ret = 0;
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct vb2_queue *vq;
+ 	struct vb2_buffer *vb;
+ 	struct mtk_video_dec_buf *mtkbuf;
+@@ -1398,7 +1398,7 @@ static int vidioc_try_fmt_vid_cap_mplane(struct file *file, void *priv,
+ 	struct v4l2_format *f)
+ {
+ 	struct mtk_video_fmt *fmt;
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	fmt = mtk_vdec_find_format(ctx, f, MTK_FMT_FRAME);
+ 	if (!fmt && default_cap_fmt_idx < MTK_MAX_DEC_CODECS_SUPPORT) {
+@@ -1417,7 +1417,7 @@ static int vidioc_try_fmt_vid_out_mplane(struct file *file, void *priv,
+ {
+ 	struct v4l2_pix_format_mplane *pix_fmt_mp = &f->fmt.pix_mp;
+ 	struct mtk_video_fmt *fmt;
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	fmt = mtk_vdec_find_format(ctx, f, MTK_FMT_DEC);
+ 	if (!fmt && default_out_fmt_idx < MTK_MAX_DEC_CODECS_SUPPORT) {
+@@ -1439,7 +1439,7 @@ static int vidioc_try_fmt_vid_out_mplane(struct file *file, void *priv,
+ static int vidioc_vdec_g_selection(struct file *file, void *priv,
+ 	struct v4l2_selection *s)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct mtk_q_data *q_data;
+ 
+ 	if (s->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+@@ -1491,7 +1491,7 @@ static int vidioc_vdec_g_selection(struct file *file, void *priv,
+ static int vidioc_vdec_s_selection(struct file *file, void *priv,
+ 	struct v4l2_selection *s)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	if (s->type != V4L2_BUF_TYPE_VIDEO_CAPTURE)
+ 		return -EINVAL;
+@@ -1514,7 +1514,7 @@ static int vidioc_vdec_s_selection(struct file *file, void *priv,
+ static int vidioc_vdec_s_fmt(struct file *file, void *priv,
+ 							 struct v4l2_format *f)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct v4l2_pix_format_mplane *pix_mp;
+ 	struct mtk_q_data *q_data;
+ 	int ret = 0;
+@@ -1603,7 +1603,7 @@ static int vidioc_enum_framesizes(struct file *file, void *priv,
+ 	struct v4l2_frmsizeenum *fsize)
+ {
+ 	int i = 0;
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	if (fsize->index != 0)
+ 		return -EINVAL;
+@@ -1703,7 +1703,7 @@ static int vidioc_enum_fmt(struct mtk_vcodec_ctx *ctx, struct v4l2_fmtdesc *f,
+ static int vidioc_vdec_enum_fmt_vid_cap_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	return vidioc_enum_fmt(ctx, f, false);
+ }
+@@ -1711,7 +1711,7 @@ static int vidioc_vdec_enum_fmt_vid_cap_mplane(struct file *file, void *priv,
+ static int vidioc_vdec_enum_fmt_vid_out_mplane(struct file *file, void *priv,
+ 	struct v4l2_fmtdesc *f)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	return vidioc_enum_fmt(ctx, f, true);
+ }
+@@ -1719,7 +1719,7 @@ static int vidioc_vdec_enum_fmt_vid_out_mplane(struct file *file, void *priv,
+ static int vidioc_vdec_g_fmt(struct file *file, void *priv,
+ 							 struct v4l2_format *f)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct v4l2_pix_format_mplane *pix_mp = &f->fmt.pix_mp;
+ 	struct vb2_queue *vq;
+ 	struct mtk_q_data *q_data;
+diff --git a/drivers/media/platform/mtk-vcodec/mtk_vcodec_drv.h b/drivers/media/platform/mtk-vcodec/mtk_vcodec_drv.h
+index 41572b3d2409..79c3f7b6b4f1 100644
+--- a/drivers/media/platform/mtk-vcodec/mtk_vcodec_drv.h
++++ b/drivers/media/platform/mtk-vcodec/mtk_vcodec_drv.h
+@@ -531,6 +531,11 @@ static inline struct mtk_vcodec_ctx *fh_to_ctx(struct v4l2_fh *fh)
+ 	return container_of(fh, struct mtk_vcodec_ctx, fh);
+ }
+ 
++static inline struct mtk_vcodec_ctx *file_to_ctx(struct file *file)
++{
++	return fh_to_ctx(file_to_v4l2_fh(file));
++}
++
+ static inline struct mtk_vcodec_ctx *ctrl_to_ctx(struct v4l2_ctrl *ctrl)
+ {
+ 	return container_of(ctrl->handler, struct mtk_vcodec_ctx, ctrl_hdl);
+diff --git a/drivers/media/platform/mtk-vcodec/mtk_vcodec_enc.c b/drivers/media/platform/mtk-vcodec/mtk_vcodec_enc.c
+index 09c4f8347d2d..a040fcda7e7b 100644
+--- a/drivers/media/platform/mtk-vcodec/mtk_vcodec_enc.c
++++ b/drivers/media/platform/mtk-vcodec/mtk_vcodec_enc.c
+@@ -604,7 +604,7 @@ static int vidioc_enum_framesizes(struct file *file, void *fh,
+ 				  struct v4l2_frmsizeenum *fsize)
+ {
+ 	unsigned int i = 0;
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(fh);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	if (fsize->index != 0)
+ 		return -EINVAL;
+@@ -654,7 +654,7 @@ static int vidioc_venc_querycap(struct file *file, void *priv,
+ static int vidioc_venc_s_parm(struct file *file, void *priv,
+ 			      struct v4l2_streamparm *a)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	if (a->type != V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
+ 		return -EINVAL;
+@@ -673,7 +673,7 @@ static int vidioc_venc_s_parm(struct file *file, void *priv,
+ static int vidioc_venc_g_parm(struct file *file, void *priv,
+ 			      struct v4l2_streamparm *a)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	if (a->type != V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE)
+ 		return -EINVAL;
+@@ -1151,7 +1151,7 @@ static void mtk_venc_queue_error_event(struct mtk_vcodec_ctx *ctx)
+ static int vidioc_venc_s_fmt_cap(struct file *file, void *priv,
+ 				 struct v4l2_format *f)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct vb2_queue *vq;
+ 	struct mtk_q_data *q_data;
+ 	int i, ret;
+@@ -1223,7 +1223,7 @@ static int vidioc_venc_s_fmt_cap(struct file *file, void *priv,
+ static int vidioc_venc_s_fmt_out(struct file *file, void *priv,
+ 				 struct v4l2_format *f)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct vb2_queue *vq;
+ 	struct mtk_q_data *q_data;
+ 	int ret, i;
+@@ -1285,7 +1285,7 @@ static int vidioc_venc_g_fmt(struct file *file, void *priv,
+ 			     struct v4l2_format *f)
+ {
+ 	struct v4l2_pix_format_mplane *pix = &f->fmt.pix_mp;
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct vb2_queue *vq;
+ 	struct mtk_q_data *q_data;
+ 	int i;
+@@ -1322,7 +1322,7 @@ static int vidioc_try_fmt_vid_cap_mplane(struct file *file, void *priv,
+ 					 struct v4l2_format *f)
+ {
+ 	struct mtk_video_fmt *fmt;
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	fmt = mtk_venc_find_format(f, MTK_FMT_ENC);
+ 	if (!fmt) {
+@@ -1347,7 +1347,7 @@ static int vidioc_try_fmt_vid_out_mplane(struct file *file, void *priv,
+ 					 struct v4l2_format *f)
+ {
+ 	struct mtk_video_fmt *fmt;
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	fmt = mtk_venc_find_format(f, MTK_FMT_FRAME);
+ 	if (!fmt) {
+@@ -1373,7 +1373,7 @@ static int vidioc_try_fmt_vid_out_mplane(struct file *file, void *priv,
+ static int vidioc_venc_g_selection(struct file *file, void *priv,
+ 				   struct v4l2_selection *s)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct mtk_q_data *q_data;
+ 
+ 	if (!V4L2_TYPE_IS_OUTPUT(s->type))
+@@ -1398,7 +1398,7 @@ static int vidioc_venc_g_selection(struct file *file, void *priv,
+ static int vidioc_venc_s_selection(struct file *file, void *priv,
+ 				   struct v4l2_selection *s)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct mtk_q_data *q_data;
+ 
+ 
+@@ -1424,7 +1424,7 @@ static int vidioc_venc_s_selection(struct file *file, void *priv,
+ static int vidioc_venc_qbuf(struct file *file, void *priv,
+ 			    struct v4l2_buffer *buf)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct vb2_queue *vq;
+ 	struct vb2_buffer *vb;
+ 	struct mtk_video_enc_buf *mtkbuf;
+@@ -1540,7 +1540,7 @@ static int vidioc_venc_qbuf(struct file *file, void *priv,
+ static int vidioc_venc_dqbuf(struct file *file, void *priv,
+ 			     struct v4l2_buffer *buf)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 
+ 	if (ctx->state == MTK_STATE_ABORT) {
+ 		mtk_v4l2_err("[%d] Call on QBUF after unrecoverable error",
+@@ -1568,7 +1568,7 @@ static int vidioc_try_encoder_cmd(struct file *file, void *priv,
+ static int vidioc_encoder_cmd(struct file *file, void *priv,
+ 	struct v4l2_encoder_cmd *cmd)
+ {
+-	struct mtk_vcodec_ctx *ctx = fh_to_ctx(priv);
++	struct mtk_vcodec_ctx *ctx = file_to_ctx(file);
+ 	struct vb2_queue *src_vq, *dst_vq;
+ 	int ret;
+ 

@@ -1,0 +1,30 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 19:01:51 +0700
+Subject: [PATCH] Input: nt36672c: List two more chips of the stock kernel
+
+The stock kernel has entries for the trim IDs 17 xx xx 72 66 03 and
+xx xx xx 77 66 03, with the memory map of the NT36675. Here the first one
+matches the generic entry of the NT36772, so the driver binds but reads
+the events from the wrong address, and the second one is not known at all.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/input/touchscreen/NT36672C/nt36xxx_mem_map.h | 4 ++++
+ 1 file changed, 4 insertions(+)
+
+diff --git a/drivers/input/touchscreen/NT36672C/nt36xxx_mem_map.h b/drivers/input/touchscreen/NT36672C/nt36xxx_mem_map.h
+index 46bb10d77c6f..79552e6673a9 100644
+--- a/drivers/input/touchscreen/NT36672C/nt36xxx_mem_map.h
++++ b/drivers/input/touchscreen/NT36672C/nt36xxx_mem_map.h
+@@ -238,6 +238,10 @@ struct nvt_ts_trim_id_table {
+ };
+ 
+ static const struct nvt_ts_trim_id_table trim_id_table[] = {
++	{.id = {0x17, 0xFF, 0xFF, 0x72, 0x66, 0x03}, .mask = {1, 0, 0, 1, 1, 1},
++	 .mmap = &NT36675_memory_map,  .hwinfo = &NT36675_hw_info},
++	{.id = {0xFF, 0xFF, 0xFF, 0x77, 0x66, 0x03}, .mask = {0, 0, 0, 1, 1, 1},
++	 .mmap = &NT36675_memory_map,  .hwinfo = &NT36675_hw_info},
+ 	{.id = {0x0D, 0xFF, 0xFF, 0x72, 0x66, 0x03}, .mask = {1, 0, 0, 1, 1, 1},
+ 	 .mmap = &NT36675_memory_map,  .hwinfo = &NT36675_hw_info},
+ 	{.id = {0x20, 0xFF, 0xFF, 0x72, 0x66, 0x03}, .mask = {1, 0, 0, 1, 1, 1},

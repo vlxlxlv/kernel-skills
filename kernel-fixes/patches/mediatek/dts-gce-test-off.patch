@@ -1,0 +1,28 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 01:56:17 +0700
+Subject: [PATCH] arm64: dts: mt6877: Disable the test client of the GCE
+
+It shares a mailbox channel with the MDP. A channel has one client only,
+and the test driver now probes first:
+
+  mtk_mdp 1f003000.mdp_rdma0: __mbox_bind_client: mailbox not free
+  [cmdq][err] channel request fail:-16, idx:4
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ arch/arm64/boot/dts/mediatek/mt6877.dts | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/arch/arm64/boot/dts/mediatek/mt6877.dts b/arch/arm64/boot/dts/mediatek/mt6877.dts
+index a24fb88f53ec..28fe2e3c8fd3 100644
+--- a/arch/arm64/boot/dts/mediatek/mt6877.dts
++++ b/arch/arm64/boot/dts/mediatek/mt6877.dts
+@@ -2448,6 +2448,7 @@ gce_mbox_sec: gce_mbox_sec@10228000 {
+ 
+ 	cmdq-test {
+ 		compatible = "mediatek,cmdq-test";
++		status = "disabled";
+ 		mediatek,gce = <&gce_mbox>;
+ 		mmsys_config = <&mmsys_config_clk>;
+ 		mediatek,gce-subsys = <99>, <SUBSYS_1400XXXX>;

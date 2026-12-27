@@ -1,0 +1,53 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 01:56:16 +0700
+Subject: [PATCH] media: mtk-vcu: Match the messages of the MT6877 vpud
+
+The video daemon in the vendor image is built for the v4.19 kernel of
+the phones. There the log object starts with a type, and the encoder
+configuration has `svp_is_hal_secure_handle` after `svp_mode`.
+
+Without the type VCU_GET_LOG_OBJECT has another ioctl number, so the
+daemon got an error instead of sleeping in the driver and filled the log
+with "Unknown cmd". Without the second field the encoder would read all
+settings behind it from the wrong place.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ drivers/media/platform/mtk-vcodec/venc_ipi_msg.h | 1 +
+ include/uapi/linux/mtk_vcu_controls.h            | 3 ++-
+ 2 files changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/platform/mtk-vcodec/venc_ipi_msg.h b/drivers/media/platform/mtk-vcodec/venc_ipi_msg.h
+index 57b900fee0fd..515251cca7f9 100644
+--- a/drivers/media/platform/mtk-vcodec/venc_ipi_msg.h
++++ b/drivers/media/platform/mtk-vcodec/venc_ipi_msg.h
+@@ -406,6 +406,7 @@ struct venc_vcu_config {
+ 	__u32 p_qp;
+ 	__u32 b_qp;
+ 	__u32 svp_mode;
++	__u32 svp_is_hal_secure_handle;
+ 	__u32 tsvc;
+ 	__u32 max_qp;
+ 	__u32 min_qp;
+diff --git a/include/uapi/linux/mtk_vcu_controls.h b/include/uapi/linux/mtk_vcu_controls.h
+index 52ca05d8dc40..3639c15ff7b1 100644
+--- a/include/uapi/linux/mtk_vcu_controls.h
++++ b/include/uapi/linux/mtk_vcu_controls.h
+@@ -186,7 +186,7 @@ enum gce_event_id {
+ #define VCU_GCE_WAIT_CALLBACK _IOW('v', 9, struct gce_obj)
+ #define VCU_GET_OBJECT		_IOWR('v', 10, struct share_obj)
+ #define VCU_GET_LOG_OBJECT	_IOW('v', 11, struct log_test_nofuse)
+-#define VCU_SET_LOG_OBJECT	_IOW('v', 12, struct log_test)
++#define VCU_SET_LOG_OBJECT	_IOW('v', 12, struct log_test_nofuse)
+ #define VCU_SET_MMAP_TYPE	_IOW('v', 13, struct map_obj)
+ 
+ #ifdef __KERNEL__
+@@ -225,6 +225,7 @@ struct share_obj {
+ };
+ 
+ struct log_test_nofuse {
++	s32 type;	/* 0: log settings for vpud, 1: request to report them */
+ 	char log_info[LOG_INFO_SIZE];
+ };
+ 

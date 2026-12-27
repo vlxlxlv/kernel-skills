@@ -1,0 +1,77 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: vlxlxlv <fajarslebew31@gmail.com>
+Date: Sun, 27 Dec 2026 19:04:06 +0700
+Subject: [PATCH] performance: perf_ioctl: Wait for FPSGO events without FPSGO
+
+The power HAL of the stock ROM asks for the frame rate in a loop, and the
+driver puts it to sleep until the rate changes. With FPSGO turned off the
+ioctl returned at once. The HAL asked about 30000 times a second and logged
+each answer, which kept two CPUs busy and the phone at 85 degrees:
+
+   99% 471/logd: 45% user + 53% kernel
+   99% 689/vendor.mediatek.hardware.mtkpower@1.0-service: 59% user + 40%
+   kernel
+
+Let the calls that wait for an event sleep in this case as well.
+
+Signed-off-by: vlxlxlv <fajarslebew31@gmail.com>
+---
+ .../performance/perf_ioctl/perf_ioctl.c       | 25 +++++++++++++------
+ 1 file changed, 17 insertions(+), 8 deletions(-)
+
+diff --git a/drivers/misc/mediatek/performance/perf_ioctl/perf_ioctl.c b/drivers/misc/mediatek/performance/perf_ioctl/perf_ioctl.c
+index 724e53f38c21..65944c66a734 100644
+--- a/drivers/misc/mediatek/performance/perf_ioctl/perf_ioctl.c
++++ b/drivers/misc/mediatek/performance/perf_ioctl/perf_ioctl.c
+@@ -2,10 +2,17 @@
+ /*
+  * Copyright (c) 2019 MediaTek Inc.
+  */
++#include <linux/freezer.h>
++#include <linux/wait.h>
+ #include "perf_ioctl.h"
+ 
+ #define TAG "PERF_IOCTL"
+ 
++#if !defined(CONFIG_MTK_FPSGO_V3)
++/* Nobody wakes this up, there are no events without FPSGO */
++static DECLARE_WAIT_QUEUE_HEAD(fpsgo_no_event);
++#endif
++
+ int (*fpsgo_notify_qudeq_fp)(int qudeq,
+ 		unsigned int startend,
+ 		int pid, unsigned long long identifier,
+@@ -864,16 +871,8 @@ static long device_ioctl(struct file *filp,
+ 		 [[fallthrough]];
+ 	case FPSGO_SWAP_BUFFER:
+ 		 [[fallthrough]];
+-	case FPSGO_GET_FPS:
+-		 [[fallthrough]];
+-	case FPSGO_GET_CMD:
+-		 [[fallthrough]];
+-	case FPSGO_GBE_GET_CMD:
+-		[[fallthrough]];
+ 	case FPSGO_GET_FSTB_ACTIVE:
+ 		[[fallthrough]];
+-	case FPSGO_WAIT_FSTB_ACTIVE:
+-		[[fallthrough]];
+ 	case FPSGO_BUFFER_QUOTA:
+ 		[[fallthrough]];
+ 	case FPSGO_SBE_RESCUE:
+@@ -882,6 +881,16 @@ static long device_ioctl(struct file *filp,
+ 		[[fallthrough]];
+ 	case FPSGO_ACQUIRE:
+ 		break;
++	case FPSGO_GET_FPS:
++	case FPSGO_GET_CMD:
++	case FPSGO_GBE_GET_CMD:
++	case FPSGO_WAIT_FSTB_ACTIVE:
++		/*
++		 * These wait for the next event of FPSGO. The power HAL calls
++		 * them in a loop, so do not return without one.
++		 */
++		ret = wait_event_freezable(fpsgo_no_event, false);
++		break;
+ 	case FPSGO_GET_CAM_APK_PID:
+ 		break;
+ 	case FPSGO_GET_CAM_SERVER_PID:
